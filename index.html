@@ -1,0 +1,82 @@
+
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>হুম বাজার | Hum Bazar</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:Arial,sans-serif;background:#f5f7f5;color:#222}
+header{background:#168447;color:white;padding:20px;text-align:center}
+header h1{margin:0;font-size:27px}
+header p{margin:7px 0 0}
+nav{display:flex;justify-content:space-around;background:white;padding:14px;position:sticky;top:0}
+nav button{border:0;background:none;font-weight:bold;color:#168447}
+.container{padding:16px}
+.search{width:100%;padding:14px;border:1px solid #ddd;border-radius:10px}
+h2{color:#168447}
+.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
+.product{background:white;padding:15px;border-radius:12px;text-align:center;box-shadow:0 2px 8px #ddd}
+.product h3{font-size:16px}
+.price{color:#168447;font-weight:bold}
+.product button,.checkout{background:#168447;color:white;border:0;padding:10px 15px;border-radius:8px}
+footer{text-align:center;padding:20px;color:#777}
+</style>
+</head>
+<body>
+<header>
+<h1>হুম বাজার</h1>
+<p>Hum Bazar Grocery Delivery</p>
+</header>
+<nav>
+<button onclick="setLang('bn')">বাংলা</button>
+<button onclick="setLang('en')">English</button>
+<button onclick="showCart()">🛒 Cart (<span id="count">0</span>)</button>
+</nav>
+<div class="container">
+<input class="search" id="search" placeholder="পণ্য খুঁজুন / Search products" oninput="render()">
+<h2 id="heading">আমাদের পণ্য</h2>
+<div class="grid" id="products"></div>
+<h2 id="cartTitle">আপনার কার্ট</h2>
+<div id="cart"></div>
+<button class="checkout" onclick="order()">অর্ডার করুন / Place Order</button>
+</div>
+<footer>© 2026 Hum Bazar | Grocery Delivery</footer>
+<script>
+const items=[
+{name:"চাল / Rice",price:70},
+{name:"ডাল / Lentils",price:120},
+{name:"আলু / Potato",price:35},
+{name:"পেঁয়াজ / Onion",price:60},
+{name:"তেল / Cooking Oil",price:170},
+{name:"চিনি / Sugar",price:110},
+{name:"দুধ / Milk",price:90},
+{name:"ডিম / Eggs",price:55}
+];
+let cart=[];
+let lang="bn";
+function render(){
+let q=document.getElementById("search").value.toLowerCase();
+document.getElementById("products").innerHTML=items.filter(x=>x.name.toLowerCase().includes(q)).map((x,i)=>`
+<div class="product"><h3>${x.name}</h3><p class="price">৳${x.price}</p>
+<button onclick="add(${items.indexOf(x)})">যোগ করুন / Add</button></div>`).join("");
+}
+function add(i){cart.push(items[i]);document.getElementById("count").innerText=cart.length;showCart();}
+function showCart(){
+document.getElementById("cart").innerHTML=cart.map(x=>`<p>${x.name} - ৳${x.price}</p>`).join("")||"কার্ট খালি";
+}
+function order(){
+if(!cart.length){alert("প্রথমে পণ্য যোগ করুন");return;}
+let total=cart.reduce((s,x)=>s+x.price,0);
+alert("অর্ডার তৈরি হয়েছে! মোট: ৳"+total+"। অর্ডার নিশ্চিত করতে দোকানের সাথে যোগাযোগ করুন।");
+}
+function setLang(l){
+lang=l;
+document.getElementById("heading").innerText=l==="bn"?"আমাদের পণ্য":"Our Products";
+document.getElementById("cartTitle").innerText=l==="bn"?"আপনার কার্ট":"Your Cart";
+}
+render();
+</script>
+</body>
+</html>
