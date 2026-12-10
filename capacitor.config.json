@@ -1,0 +1,6 @@
+{
+  "appId": "com.humbazar.app",
+  "appName": "Hum Bazar",
+  "webDir": "www",
+  "bundledWebRuntime": false
+}
