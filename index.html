@@ -1,82 +1,177 @@
-
 <!DOCTYPE html>
 <html lang="bn">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#168447">
 <title>হুম বাজার | Hum Bazar</title>
 <style>
+:root{--green:#168447;--dark:#0d6031;--pale:#eaf6ee;--bg:#f5f7f5;--ink:#202820}
 *{box-sizing:border-box}
-body{margin:0;font-family:Arial,sans-serif;background:#f5f7f5;color:#222}
-header{background:#168447;color:white;padding:20px;text-align:center}
-header h1{margin:0;font-size:27px}
-header p{margin:7px 0 0}
-nav{display:flex;justify-content:space-around;background:white;padding:14px;position:sticky;top:0}
-nav button{border:0;background:none;font-weight:bold;color:#168447}
-.container{padding:16px}
-.search{width:100%;padding:14px;border:1px solid #ddd;border-radius:10px}
-h2{color:#168447}
-.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
-.product{background:white;padding:15px;border-radius:12px;text-align:center;box-shadow:0 2px 8px #ddd}
-.product h3{font-size:16px}
-.price{color:#168447;font-weight:bold}
-.product button,.checkout{background:#168447;color:white;border:0;padding:10px 15px;border-radius:8px}
-footer{text-align:center;padding:20px;color:#777}
+body{margin:0;font-family:Arial,"Noto Sans Bengali",sans-serif;background:var(--bg);color:var(--ink)}
+header{background:linear-gradient(135deg,var(--green),var(--dark));color:white;padding:24px 16px;text-align:center}
+header h1{margin:0;font-size:30px}header p{margin:8px 0 0}
+nav{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;background:white;padding:12px;position:sticky;top:0;z-index:3;box-shadow:0 2px 8px #0001}
+button{cursor:pointer;font:inherit}
+nav button,.secondary{border:1px solid #d8e6dc;background:white;color:var(--green);font-weight:700;padding:10px 13px;border-radius:9px}
+.container{max-width:980px;margin:auto;padding:16px}
+.hero{background:var(--pale);padding:18px;border-radius:14px;margin:10px 0 18px}
+.search,input,textarea{width:100%;padding:13px;border:1px solid #d5ded7;border-radius:9px;font:inherit;background:white}
+h2{color:var(--dark);font-size:21px}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.product,.panel{background:white;padding:15px;border-radius:13px;box-shadow:0 2px 9px #0000000c}
+.product h3{font-size:16px;min-height:38px;margin:5px 0}
+.product .emoji{font-size:34px;background:var(--pale);border-radius:10px;padding:12px}
+.price{color:var(--green);font-weight:bold}
+.primary,.checkout{background:var(--green);color:white;border:0;padding:12px 16px;border-radius:9px;font-weight:700}
+.product button{width:100%}
+.cart-row,.order-row{border-bottom:1px solid #e7ece8;padding:10px 0}
+.form-grid{display:grid;gap:10px}
+.small{color:#66736a;font-size:13px}
+.notice{padding:12px;border-radius:9px;background:#fff8df;color:#6e5410;margin:10px 0}
+.success{background:#e7f7eb;color:#176333}
+.error{background:#ffeded;color:#9b2525}
+.hidden{display:none!important}
+.admin-order{border:1px solid #e1e9e3;border-radius:10px;padding:12px;margin:10px 0;background:white}
+.admin-order select{padding:9px;border:1px solid #ccd8cf;border-radius:8px}
+footer{text-align:center;padding:24px;color:#748078}
+@media(min-width:650px){.grid{grid-template-columns:repeat(4,minmax(0,1fr))}.form-grid.two{grid-template-columns:1fr 1fr}}
 </style>
 </head>
 <body>
-<header>
-<h1>হুম বাজার</h1>
-<p>Hum Bazar Grocery Delivery</p>
-</header>
+<header><h1>হুম বাজার</h1><p>Hum Bazar · Grocery Delivery</p></header>
 <nav>
-<button onclick="setLang('bn')">বাংলা</button>
-<button onclick="setLang('en')">English</button>
-<button onclick="showCart()">🛒 Cart (<span id="count">0</span>)</button>
+<button id="bnBtn" type="button">বাংলা</button>
+<button id="enBtn" type="button">English</button>
+<button id="cartJump" type="button">🛒 কার্ট (<span id="count">0</span>)</button>
+<button id="adminJump" type="button">অ্যাডমিন</button>
 </nav>
-<div class="container">
-<input class="search" id="search" placeholder="পণ্য খুঁজুন / Search products" oninput="render()">
-<h2 id="heading">আমাদের পণ্য</h2>
+<main class="container">
+<section class="hero"><strong id="welcome">তাজা বাজার, সহজ ডেলিভারি!</strong><p id="welcomeSub">আপনার প্রয়োজনীয় বাজার ঘরে বসেই অর্ডার করুন।</p></section>
+<input class="search" id="search" placeholder="পণ্য খুঁজুন / Search products">
+<h2 id="productsTitle">আমাদের পণ্য</h2>
 <div class="grid" id="products"></div>
+<section id="cartSection">
 <h2 id="cartTitle">আপনার কার্ট</h2>
-<div id="cart"></div>
-<button class="checkout" onclick="order()">অর্ডার করুন / Place Order</button>
+<div class="panel"><div id="cart"></div><p><strong id="totalLabel">মোট</strong>: ৳<span id="total">0</span></p>
+<h3 id="customerTitle">ডেলিভারির তথ্য</h3>
+<div class="form-grid two">
+<input id="customerName" autocomplete="name" placeholder="আপনার নাম / Your name">
+<input id="phone" autocomplete="tel" placeholder="মোবাইল নম্বর / Phone number" inputmode="tel">
 </div>
-<footer>© 2026 Hum Bazar | Grocery Delivery</footer>
-<script>
-const items=[
-{name:"চাল / Rice",price:70},
-{name:"ডাল / Lentils",price:120},
-{name:"আলু / Potato",price:35},
-{name:"পেঁয়াজ / Onion",price:60},
-{name:"তেল / Cooking Oil",price:170},
-{name:"চিনি / Sugar",price:110},
-{name:"দুধ / Milk",price:90},
-{name:"ডিম / Eggs",price:55}
+<p><textarea id="address" rows="3" placeholder="সম্পূর্ণ ডেলিভারি ঠিকানা / Full delivery address"></textarea></p>
+<button class="checkout" id="placeOrder">অর্ডার নিশ্চিত করুন / Place Order</button>
+<div id="orderMessage" aria-live="polite"></div></div>
+</section>
+<section id="adminSection" class="hidden">
+<h2>অ্যাডমিন ড্যাশবোর্ড</h2>
+<div class="panel" id="adminLogin">
+<p class="small">শুধু অনুমোদিত অ্যাডমিন লগইন করতে পারবেন।</p>
+<div class="form-grid"><input id="adminEmail" type="email" autocomplete="username" placeholder="Admin email"><input id="adminPassword" type="password" autocomplete="current-password" placeholder="Password"></div>
+<p><button class="primary" id="adminSignIn">লগইন / Sign in</button></p><div id="adminMessage" aria-live="polite"></div>
+</div>
+<div class="panel hidden" id="adminPanel">
+<p>লগইন UID: <code id="adminUid"></code></p>
+<p class="small">এই UID Firebase Security Rules-এ অ্যাডমিন হিসেবে যোগ করতে হবে। UID কপি করে সংরক্ষণ করুন।</p>
+<button class="secondary" id="copyUid">UID কপি</button>
+<button class="secondary" id="adminSignOut">লগআউট</button>
+<h3>নতুন অর্ডার</h3><div id="orders"><p class="small">অর্ডার লোড হচ্ছে…</p></div>
+</div>
+</section>
+</main>
+<footer>© 2026 Hum Bazar · Chattogram, Bangladesh</footer>
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/13.5.0/firebase-app.js";
+import { getAuth, signInWithEmailAndPassword, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/13.5.0/firebase-auth.js";
+import { getFirestore, collection, addDoc, serverTimestamp, query, orderBy, onSnapshot, doc, updateDoc } from "https://www.gstatic.com/firebasejs/13.5.0/firebase-firestore.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyAiEf4XY9X9xr-G9AsQ0nWa0FtV2LthHgI",
+  authDomain: "hum-bazar.firebaseapp.com",
+  projectId: "hum-bazar",
+  storageBucket: "hum-bazar.firebasestorage.app",
+  messagingSenderId: "588972903354",
+  appId: "1:588972903354:web:172d30d4e596544170ab83",
+  measurementId: "G-GQSEMWKDMR"
+};
+const app = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+const db = getFirestore(app);
+
+const products = [
+ {id:"rice",bn:"চাল",en:"Rice",price:70,emoji:"🍚"},
+ {id:"lentils",bn:"ডাল",en:"Lentils",price:120,emoji:"🫘"},
+ {id:"potato",bn:"আলু",en:"Potato",price:35,emoji:"🥔"},
+ {id:"onion",bn:"পেঁয়াজ",en:"Onion",price:60,emoji:"🧅"},
+ {id:"oil",bn:"রান্নার তেল",en:"Cooking Oil",price:170,emoji:"🫗"},
+ {id:"sugar",bn:"চিনি",en:"Sugar",price:110,emoji:"🍚"},
+ {id:"milk",bn:"দুধ",en:"Milk",price:90,emoji:"🥛"},
+ {id:"eggs",bn:"ডিম",en:"Eggs",price:55,emoji:"🥚"}
 ];
-let cart=[];
-let lang="bn";
-function render(){
-let q=document.getElementById("search").value.toLowerCase();
-document.getElementById("products").innerHTML=items.filter(x=>x.name.toLowerCase().includes(q)).map((x,i)=>`
-<div class="product"><h3>${x.name}</h3><p class="price">৳${x.price}</p>
-<button onclick="add(${items.indexOf(x)})">যোগ করুন / Add</button></div>`).join("");
+let cart = {};
+let lang = "bn";
+let stopOrders = null;
+const $ = id => document.getElementById(id);
+const money = n => Number(n).toLocaleString("en-US");
+function productName(p){return lang==="bn"?p.bn:p.en}
+function renderProducts(){
+ const q=$("search").value.trim().toLowerCase();
+ $("products").innerHTML=products.filter(p=>(p.bn+" "+p.en).toLowerCase().includes(q)).map(p=>`
+ <article class="product"><div class="emoji">${p.emoji}</div><h3>${productName(p)}</h3><p class="price">৳${money(p.price)}</p>
+ <button class="primary add" data-id="${p.id}">${lang==="bn"?"কার্টে যোগ করুন":"Add to cart"}</button></article>`).join("");
+ document.querySelectorAll(".add").forEach(b=>b.addEventListener("click",()=>{const id=b.dataset.id;cart[id]=(cart[id]||0)+1;renderCart()}));
 }
-function add(i){cart.push(items[i]);document.getElementById("count").innerText=cart.length;showCart();}
-function showCart(){
-document.getElementById("cart").innerHTML=cart.map(x=>`<p>${x.name} - ৳${x.price}</p>`).join("")||"কার্ট খালি";
+function renderCart(){
+ const entries=products.filter(p=>cart[p.id]);
+ $("count").textContent=Object.values(cart).reduce((a,b)=>a+b,0);
+ $("cart").innerHTML=entries.length?entries.map(p=>`<div class="cart-row">${productName(p)} × ${cart[p.id]} — ৳${money(p.price*cart[p.id])} <button class="secondary remove" data-id="${p.id}">${lang==="bn"?"একটি কমান":"Remove one"}</button></div>`).join(""):(lang==="bn"?"কার্ট খালি":"Your cart is empty");
+ document.querySelectorAll(".remove").forEach(b=>b.addEventListener("click",()=>{const id=b.dataset.id;cart[id]--;if(cart[id]<=0)delete cart[id];renderCart()}));
+ $("total").textContent=money(entries.reduce((sum,p)=>sum+p.price*cart[p.id],0));
 }
-function order(){
-if(!cart.length){alert("প্রথমে পণ্য যোগ করুন");return;}
-let total=cart.reduce((s,x)=>s+x.price,0);
-alert("অর্ডার তৈরি হয়েছে! মোট: ৳"+total+"। অর্ডার নিশ্চিত করতে দোকানের সাথে যোগাযোগ করুন।");
+function setLanguage(l){lang=l;$("welcome").textContent=l==="bn"?"তাজা বাজার, সহজ ডেলিভারি!":"Fresh groceries, delivered simply!";$("welcomeSub").textContent=l==="bn"?"আপনার প্রয়োজনীয় বাজার ঘরে বসেই অর্ডার করুন।":"Order your daily essentials from home.";$("productsTitle").textContent=l==="bn"?"আমাদের পণ্য":"Our Products";$("cartTitle").textContent=l==="bn"?"আপনার কার্ট":"Your Cart";$("customerTitle").textContent=l==="bn"?"ডেলিভারির তথ্য":"Delivery details";$("totalLabel").textContent=l==="bn"?"মোট":"Total";$("placeOrder").textContent=l==="bn"?"অর্ডার নিশ্চিত করুন":"Place Order";renderProducts();renderCart()}
+$("bnBtn").onclick=()=>setLanguage("bn");$("enBtn").onclick=()=>setLanguage("en");
+$("cartJump").onclick=()=>$("cartSection").scrollIntoView({behavior:"smooth"});
+$("adminJump").onclick=()=>{$("adminSection").classList.toggle("hidden");$("adminSection").scrollIntoView({behavior:"smooth"})};
+$("search").addEventListener("input",renderProducts);
+$("placeOrder").onclick=async()=>{
+ const entries=products.filter(p=>cart[p.id]);
+ if(!entries.length){$("orderMessage").innerHTML='<p class="notice">প্রথমে কার্টে পণ্য যোগ করুন।</p>';return}
+ const customerName=$("customerName").value.trim(),phone=$("phone").value.trim(),address=$("address").value.trim();
+ if(!customerName||!phone||!address){$("orderMessage").innerHTML='<p class="notice">নাম, মোবাইল নম্বর ও ঠিকানা পূরণ করুন।</p>';return}
+ const orderItems=entries.map(p=>({id:p.id,name:p.bn,englishName:p.en,price:p.price,quantity:cart[p.id],subtotal:p.price*cart[p.id]}));
+ const total=orderItems.reduce((s,p)=>s+p.subtotal,0);
+ $("placeOrder").disabled=true;$("placeOrder").textContent="অর্ডার পাঠানো হচ্ছে…";
+ try{
+  const ref=await addDoc(collection(db,"orders"),{customerName,phone,address,items:orderItems,total,status:"Pending",createdAt:serverTimestamp()});
+  $("orderMessage").innerHTML='<p class="notice success">অর্ডার গ্রহণ করা হয়েছে! অর্ডার নম্বর: '+ref.id+'</p>';
+  cart={};renderCart();$("customerName").value="";$("phone").value="";$("address").value="";
+ }catch(e){console.error(e);$("orderMessage").innerHTML='<p class="notice error">অর্ডার পাঠানো যায়নি। Firebase Security Rules সেটআপ সম্পন্ন হয়েছে কি না যাচাই করুন। ('+e.code+')</p>'}
+ finally{$("placeOrder").disabled=false;$("placeOrder").textContent=lang==="bn"?"অর্ডার নিশ্চিত করুন":"Place Order"}
+};
+$("adminSignIn").onclick=async()=>{
+ $("adminMessage").textContent="লগইন হচ্ছে…";
+ try{await signInWithEmailAndPassword(auth,$("adminEmail").value.trim(),$("adminPassword").value);$("adminMessage").textContent=""}
+ catch(e){$("adminMessage").innerHTML='<p class="notice error">লগইন হয়নি: '+e.code+'</p>'}
+};
+$("adminSignOut").onclick=()=>signOut(auth);
+$("copyUid").onclick=async()=>{try{await navigator.clipboard.writeText(auth.currentUser.uid);$("adminMessage").textContent="UID কপি হয়েছে"}catch{$("adminMessage").textContent="UID: "+auth.currentUser.uid}};
+function watchOrders(){
+ if(stopOrders)stopOrders();
+ $("orders").innerHTML="<p class='small'>অর্ডার লোড হচ্ছে…</p>";
+ const q=query(collection(db,"orders"),orderBy("createdAt","desc"));
+ stopOrders=onSnapshot(q,snap=>{
+  if(snap.empty){$("orders").innerHTML="<p>এখনো কোনো অর্ডার নেই।</p>";return}
+  $("orders").innerHTML=snap.docs.map(d=>{const o=d.data();const lines=(o.items||[]).map(i=>`${i.name} × ${i.quantity}`).join(", ");return `
+   <article class="admin-order"><strong>${o.customerName||"গ্রাহক"}</strong><p>📞 ${o.phone||""}</p><p>ঠিকানা: ${o.address||""}</p><p>পণ্য: ${lines}</p><p><strong>মোট: ৳${money(o.total||0)}</strong></p><p>অর্ডার: <code>${d.id}</code></p>
+   <label>অবস্থা: <select class="status" data-id="${d.id}">${["Pending","Confirmed","Processing","Delivered","Cancelled"].map(s=>`<option ${o.status===s?"selected":""}>${s}</option>`).join("")}</select></label></article>`}).join("");
+  document.querySelectorAll(".status").forEach(sel=>sel.addEventListener("change",async()=>{try{await updateDoc(doc(db,"orders",sel.dataset.id),{status:sel.value})}catch(e){alert("অবস্থা পরিবর্তন হয়নি: "+e.code)}}));
+ },e=>{$("orders").innerHTML='<p class="notice error">অর্ডার দেখা যাচ্ছে না। Security Rules-এ এই অ্যাডমিন UID যুক্ত করতে হবে। ('+e.code+')</p>'});
 }
-function setLang(l){
-lang=l;
-document.getElementById("heading").innerText=l==="bn"?"আমাদের পণ্য":"Our Products";
-document.getElementById("cartTitle").innerText=l==="bn"?"আপনার কার্ট":"Your Cart";
-}
-render();
+onAuthStateChanged(auth,user=>{
+ $("adminLogin").classList.toggle("hidden",!!user);$("adminPanel").classList.toggle("hidden",!user);
+ if(user){$("adminUid").textContent=user.uid;watchOrders()}else if(stopOrders){stopOrders();stopOrders=null}
+});
+renderProducts();renderCart();
 </script>
 </body>
 </html>
