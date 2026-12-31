@@ -45,6 +45,7 @@ footer{text-align:center;padding:24px;color:#748078}
 <button id="bnBtn" type="button">বাংলা</button>
 <button id="enBtn" type="button">English</button>
 <button id="cartJump" type="button">🛒 কার্ট (<span id="count">0</span>)</button>
+<button id="myOrdersJump" type="button">আমার অর্ডার / My Orders</button>
 <button id="adminJump" type="button">অ্যাডমিন</button>
 </nav>
 <main class="container">
@@ -64,15 +65,7 @@ footer{text-align:center;padding:24px;color:#748078}
 <button class="checkout" id="placeOrder">অর্ডার নিশ্চিত করুন / Place Order</button>
 <div id="orderMessage" aria-live="polite"></div></div>
 </section>
-<section id="trackingSection">
-<h2 id="trackingTitle">অর্ডার ট্র্যাকিং / Track Order</h2>
-<div class="panel"><p class="small" id="trackingHelp">অর্ডার নম্বর ও অর্ডারের সময় দেওয়া মোবাইল নম্বর লিখুন।</p>
-<div class="form-grid"><input id="trackingId" placeholder="অর্ডার নম্বর / Order ID"><input id="trackingPhone" inputmode="tel" placeholder="বাংলাদেশি মোবাইল নম্বর / +8801XXXXXXXXX"></div>
-<p><button class="primary" id="sendOtp">SMS OTP পাঠান / Send OTP</button></p>
-<div id="recaptcha-container"></div>
-<div id="otpArea" class="hidden"><input id="trackingOtp" inputmode="numeric" autocomplete="one-time-code" placeholder="৬ সংখ্যার OTP / 6-digit OTP"><p><button class="primary" id="verifyOtp">OTP যাচাই করুন / Verify OTP</button></p></div>
-<div id="trackingMessage" aria-live="polite"></div></div>
-</section>
+<section id="customerOrdersSection"><h2>আমার অর্ডার / My Orders</h2><div class="panel"><div id="customerLogin"><p class="small">প্রথমবার নিজের অর্ডার দেখতে মোবাইল নম্বর যাচাই করুন। পরেরবার একই ডিভাইসে সাধারণত আবার OTP লাগবে না।</p><input id="customerLoginPhone" inputmode="tel" autocomplete="tel" placeholder="বাংলাদেশি মোবাইল নম্বর / 018XXXXXXXX"><p><button class="primary" id="customerSendOtp">একবার OTP পাঠান / Send OTP</button></p><div id="customerRecaptcha"></div><div id="customerOtpArea" class="hidden"><input id="customerOtp" inputmode="numeric" autocomplete="one-time-code" placeholder="৬ সংখ্যার OTP / 6-digit OTP"><p><button class="primary" id="customerVerifyOtp">যাচাই করুন / Verify</button></p></div></div><div id="customerAccount" class="hidden"><p id="customerAccountPhone" class="small"></p><button class="secondary" id="customerSignOut">লগআউট / Sign out</button><div id="customerOrders"><p class="small">আপনার অর্ডার লোড হচ্ছে…</p></div></div><div id="customerMessage" aria-live="polite"></div></div></section>
 <section id="adminSection" class="hidden">
 <h2>অ্যাডমিন ড্যাশবোর্ড</h2>
 <div class="panel" id="adminLogin">
@@ -93,7 +86,7 @@ footer{text-align:center;padding:24px;color:#748078}
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/13.5.0/firebase-app.js";
 import { getAuth, signInWithEmailAndPassword, onAuthStateChanged, signOut, RecaptchaVerifier, signInWithPhoneNumber } from "https://www.gstatic.com/firebasejs/13.5.0/firebase-auth.js";
-import { getFirestore, collection, addDoc, serverTimestamp, query, orderBy, onSnapshot, doc, updateDoc, getDoc } from "https://www.gstatic.com/firebasejs/13.5.0/firebase-firestore.js";
+import { getFirestore, collection, addDoc, serverTimestamp, query, orderBy, onSnapshot, doc, updateDoc, where } from "https://www.gstatic.com/firebasejs/13.5.0/firebase-firestore.js";
 
 const firebaseConfig = {
   apiKey: "AIzaSyAiEf4XY9X9xr-G9AsQ0nWa0FtV2LthHgI",
@@ -141,37 +134,17 @@ function renderCart(){
 function setLanguage(l){lang=l;$("welcome").textContent=l==="bn"?"তাজা বাজার, সহজ ডেলিভারি!":"Fresh groceries, delivered simply!";$("welcomeSub").textContent=l==="bn"?"আপনার প্রয়োজনীয় বাজার ঘরে বসেই অর্ডার করুন।":"Order your daily essentials from home.";$("productsTitle").textContent=l==="bn"?"আমাদের পণ্য":"Our Products";$("cartTitle").textContent=l==="bn"?"আপনার কার্ট":"Your Cart";$("customerTitle").textContent=l==="bn"?"ডেলিভারির তথ্য":"Delivery details";$("trackingTitle").textContent=l==="bn"?"অর্ডার ট্র্যাকিং":"Track Order";$("trackingHelp").textContent=l==="bn"?"অর্ডার নম্বর ও অর্ডারের সময় দেওয়া মোবাইল নম্বর লিখুন।":"Enter your order ID and the phone number used for the order.";$("sendOtp").textContent=l==="bn"?"SMS OTP পাঠান":"Send SMS OTP";$("verifyOtp").textContent=l==="bn"?"OTP যাচাই করুন":"Verify OTP";$("totalLabel").textContent=l==="bn"?"মোট":"Total";$("placeOrder").textContent=l==="bn"?"অর্ডার নিশ্চিত করুন":"Place Order";renderProducts();renderCart()}
 $("bnBtn").onclick=()=>setLanguage("bn");$("enBtn").onclick=()=>setLanguage("en");
 $("cartJump").onclick=()=>$("cartSection").scrollIntoView({behavior:"smooth"});
+$("myOrdersJump").onclick=()=>$("customerOrdersSection").scrollIntoView({behavior:"smooth"});
 $("adminJump").onclick=()=>{$("adminSection").classList.toggle("hidden");$("adminSection").scrollIntoView({behavior:"smooth"})};
 $("search").addEventListener("input",renderProducts);
-const statusLabels = {Pending:["অপেক্ষমাণ","Pending"],Confirmed:["নিশ্চিত","Confirmed"],Processing:["প্রস্তুত হচ্ছে","Processing"],Delivered:["ডেলিভারি সম্পন্ন","Delivered"],Cancelled:["বাতিল","Cancelled"]};
+const statusLabels = {Pending:["অর্ডার দেওয়া হয়েছে","Order placed"],Confirmed:["অর্ডার গ্রহণ করা হয়েছে","Order received"],Processing:["প্যাকিং / প্রস্তুত হচ্ছে","Processing"],"Out for Delivery":["ডেলিভারির পথে","Out for Delivery"],Delivered:["ডেলিভারি সম্পন্ন","Delivered"],Cancelled:["বাতিল","Cancelled"]};
 function toE164(v){let d=String(v||"").replace(/\D/g,"");if(d.startsWith("0"))d="880"+d.slice(1);else if(!d.startsWith("880")&&!String(v||"").trim().startsWith("+"))return null;return "+"+d}
-let otpConfirmation=null, recaptchaVerifier=null;
-async function sendTrackingOtp(){
- const id=$("trackingId").value.trim(), e164=toE164($("trackingPhone").value);
- if(!id||!e164||!/^\+8801[3-9]\d{8}$/.test(e164)){$("trackingMessage").innerHTML='<p class="notice">সঠিক অর্ডার নম্বর ও বাংলাদেশি মোবাইল নম্বর দিন। উদাহরণ: 01812345678</p>';return}
- $("sendOtp").disabled=true;$("trackingMessage").textContent="SMS পাঠানো হচ্ছে…";
- try{
-  if(!recaptchaVerifier)recaptchaVerifier=new RecaptchaVerifier(auth,"recaptcha-container",{size:"normal"});
-  otpConfirmation=await signInWithPhoneNumber(auth,e164,recaptchaVerifier);
-  $("otpArea").classList.remove("hidden");$("trackingMessage").innerHTML='<p class="notice success">আপনার নম্বরে OTP পাঠানো হয়েছে।</p>';
- }catch(e){console.error(e);$("trackingMessage").innerHTML='<p class="notice error">OTP পাঠানো যায়নি: '+e.code+'। Firebase-এ Phone sign-in চালু এবং ওয়েবসাইটের domain অনুমোদিত আছে কি না দেখুন।</p>';if(recaptchaVerifier){try{recaptchaVerifier.clear()}catch{}recaptchaVerifier=null}}
- finally{$("sendOtp").disabled=false}
-}
-async function verifyTrackingOtp(){
- if(!otpConfirmation||!$("trackingOtp").value.trim()){$("trackingMessage").innerHTML='<p class="notice">SMS-এ পাওয়া OTP লিখুন।</p>';return}
- $("verifyOtp").disabled=true;$("trackingMessage").textContent="যাচাই হচ্ছে…";
- try{
-  await otpConfirmation.confirm($("trackingOtp").value.trim());
-  const id=$("trackingId").value.trim(), snap=await getDoc(doc(db,"orders",id));
-  if(!snap.exists()){$("trackingMessage").innerHTML='<p class="notice error">এই অর্ডার নম্বর পাওয়া যায়নি।</p>';return}
-  const o=snap.data(), userPhone=auth.currentUser?.phoneNumber;
-  if(!userPhone||userPhone!==o.phoneE164){$("trackingMessage").innerHTML='<p class="notice error">এই নম্বরের সঙ্গে অর্ডারটি মেলেনি।</p>';return}
-  const st=o.status||"Pending", label=statusLabels[st]||[st,st];
-  $("trackingMessage").innerHTML='<div class="track-result"><strong>অর্ডার: </strong><code>'+id+'</code><p><strong>অবস্থা / Status:</strong></p><p class="track-status">'+(lang==="bn"?label[0]:label[1])+'</p><p>মোট / Total: ৳'+money(o.total||0)+'</p></div>';
- }catch(e){console.error(e);$("trackingMessage").innerHTML='<p class="notice error">OTP যাচাই বা অর্ডার খুঁজতে সমস্যা হয়েছে: '+e.code+'</p>'}
- finally{$("verifyOtp").disabled=false}
-}
-$("sendOtp").onclick=sendTrackingOtp;$("verifyOtp").onclick=verifyTrackingOtp;
+let otpConfirmation=null, recaptchaVerifier=null, stopCustomerOrders=null;
+function escapeHtml(v){return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+async function sendCustomerOtp(){const e164=toE164($("customerLoginPhone").value);if(!e164||!/^\\+8801[3-9]\\d{8}$/.test(e164)){$("customerMessage").innerHTML='<p class="notice">সঠিক বাংলাদেশি মোবাইল নম্বর দিন। উদাহরণ: 01812345678</p>';return}$("customerSendOtp").disabled=true;$("customerMessage").textContent="SMS পাঠানো হচ্ছে…";try{if(!recaptchaVerifier)recaptchaVerifier=new RecaptchaVerifier(auth,"customerRecaptcha",{size:"normal"});otpConfirmation=await signInWithPhoneNumber(auth,e164,recaptchaVerifier);$("customerOtpArea").classList.remove("hidden");$("customerMessage").innerHTML='<p class="notice success">OTP পাঠানো হয়েছে। একবার যাচাই করলেই এই ডিভাইসে লগইন থাকবে।</p>'}catch(e){console.error(e);$("customerMessage").innerHTML='<p class="notice error">OTP পাঠানো যায়নি: '+escapeHtml(e.code)+'। Firebase Phone sign-in এবং অনুমোদিত domain যাচাই করুন।</p>';if(recaptchaVerifier){try{recaptchaVerifier.clear()}catch{}recaptchaVerifier=null}}finally{$("customerSendOtp").disabled=false}}
+async function verifyCustomerOtp(){if(!otpConfirmation||!$("customerOtp").value.trim()){$("customerMessage").innerHTML='<p class="notice">SMS-এ পাওয়া OTP লিখুন।</p>';return}$("customerVerifyOtp").disabled=true;try{await otpConfirmation.confirm($("customerOtp").value.trim());$("customerMessage").innerHTML='<p class="notice success">লগইন সফল হয়েছে।</p>'}catch(e){console.error(e);$("customerMessage").innerHTML='<p class="notice error">যাচাই হয়নি: '+escapeHtml(e.code)+'</p>'}finally{$("customerVerifyOtp").disabled=false}}
+function watchCustomerOrders(user){if(stopCustomerOrders)stopCustomerOrders();$("customerLogin").classList.add("hidden");$("customerAccount").classList.remove("hidden");$("customerAccountPhone").textContent="লগইন নম্বর: "+(user.phoneNumber||"");$("customerOrders").innerHTML='<p class="small">আপনার অর্ডার লোড হচ্ছে…</p>';const q=query(collection(db,"orders"),where("phoneE164","==",user.phoneNumber));stopCustomerOrders=onSnapshot(q,snap=>{if(snap.empty){$("customerOrders").innerHTML='<p class="notice">এই নম্বরে এখনো কোনো অর্ডার নেই।</p>';return}const docs=[...snap.docs].sort((a,b)=>(b.data().createdAt?.toMillis?.()||0)-(a.data().createdAt?.toMillis?.()||0));$("customerOrders").innerHTML=docs.map(d=>{const o=d.data(),st=o.status||"Pending",label=statusLabels[st]||[st,st],items=(o.items||[]).map(i=>escapeHtml(i.name||i.englishName)+" × "+escapeHtml(i.quantity)).join("<br>"),date=o.createdAt?.toDate?o.createdAt.toDate().toLocaleString():"",confirmBox=!o.customerConfirmed&&st==="Pending"?'<button class="primary customer-confirm" data-id="'+escapeHtml(d.id)+'">অর্ডার কনফার্ম করুন / Confirm Order</button>':(o.customerConfirmed?'<p class="small success">আপনি অর্ডার কনফার্ম করেছেন / Customer confirmed</p>':""),stages=["Pending","Confirmed","Processing","Out for Delivery","Delivered"],current=stages.indexOf(st),timeline=st==="Cancelled"?"<p class='notice error'>অর্ডারটি বাতিল করা হয়েছে / Order cancelled</p>":'<ol>'+stages.map((x,i)=>'<li style="padding:4px 0;color:'+(i<=current?"#168447":"#89938b")+'">'+escapeHtml(lang==="bn"?(statusLabels[x]||[x,x])[0]:(statusLabels[x]||[x,x])[1])+(i===current?" ✓":"")+'</li>').join("")+'</ol>';return '<article class="admin-order"><strong>অর্ডার / Order: <code>'+escapeHtml(d.id)+'</code></strong><p class="small">'+escapeHtml(date)+'</p><p>'+items+'</p><p><strong>মোট / Total: ৳'+money(o.total||0)+'</strong></p><p class="track-status">'+escapeHtml(lang==="bn"?label[0]:label[1])+'</p>'+timeline+confirmBox+'</article>'}).join("");document.querySelectorAll(".customer-confirm").forEach(b=>b.addEventListener("click",async()=>{b.disabled=true;try{await updateDoc(doc(db,"orders",b.dataset.id),{customerConfirmed:true})}catch(e){alert("কনফার্ম হয়নি: "+e.code);b.disabled=false}}))},e=>{$("customerOrders").innerHTML='<p class="notice error">অর্ডার লোড হয়নি: '+escapeHtml(e.code)+'. Firestore Rules আপডেট করতে হবে।</p>'})}
+$("customerSendOtp").onclick=sendCustomerOtp;$("customerVerifyOtp").onclick=verifyCustomerOtp;$("customerSignOut").onclick=async()=>{if(stopCustomerOrders){stopCustomerOrders();stopCustomerOrders=null}await signOut(auth)};
 $("placeOrder").onclick=async()=>{
  const entries=products.filter(p=>cart[p.id]);
  if(!entries.length){$("orderMessage").innerHTML='<p class="notice">প্রথমে কার্টে পণ্য যোগ করুন।</p>';return}
@@ -183,9 +156,9 @@ $("placeOrder").onclick=async()=>{
  if(!phoneE164||!/^\+8801[3-9]\d{8}$/.test(phoneE164)){$("orderMessage").innerHTML='<p class="notice error">সঠিক বাংলাদেশি মোবাইল নম্বর দিন। উদাহরণ: 01812345678</p>';return}
  $("placeOrder").disabled=true;$("placeOrder").textContent="অর্ডার পাঠানো হচ্ছে…";
  try{
-  const ref=await addDoc(collection(db,"orders"),{customerName,phone,phoneE164,address,items:orderItems,total,status:"Pending",createdAt:serverTimestamp()});
+  const ref=await addDoc(collection(db,"orders"),{customerName,phone,phoneE164,address,items:orderItems,total,status:"Pending",customerConfirmed:false,createdAt:serverTimestamp()});
   $("orderMessage").innerHTML='<p class="notice success">অর্ডার গ্রহণ করা হয়েছে! অর্ডার নম্বর: <code>'+ref.id+'</code></p>';
-  $("trackingId").value=ref.id;$("trackingPhone").value=phone;$("trackingMessage").innerHTML='<p class="notice">অর্ডার ট্র্যাক করতে নিচে SMS OTP পাঠান / Send SMS OTP চাপুন।</p>';
+  $("customerLoginPhone").value=phone;$("customerMessage").innerHTML='<p class="notice success">অর্ডার হয়েছে। My Orders-এ আপনার নম্বর যাচাই করে সব অর্ডার দেখতে পারবেন।</p>';
   cart={};renderCart();$("customerName").value="";$("phone").value="";$("address").value="";
  }catch(e){console.error(e);$("orderMessage").innerHTML='<p class="notice error">অর্ডার পাঠানো যায়নি। Firebase Security Rules সেটআপ সম্পন্ন হয়েছে কি না যাচাই করুন। ('+e.code+')</p>'}
  finally{$("placeOrder").disabled=false;$("placeOrder").textContent=lang==="bn"?"অর্ডার নিশ্চিত করুন":"Place Order"}
@@ -205,7 +178,7 @@ function watchOrders(){
   if(snap.empty){$("orders").innerHTML="<p>এখনো কোনো অর্ডার নেই।</p>";return}
   $("orders").innerHTML=snap.docs.map(d=>{const o=d.data();const lines=(o.items||[]).map(i=>`${i.name} × ${i.quantity}`).join(", ");return `
    <article class="admin-order"><strong>${o.customerName||"গ্রাহক"}</strong><p>📞 ${o.phone||""}</p><p>ঠিকানা: ${o.address||""}</p><p>পণ্য: ${lines}</p><p><strong>মোট: ৳${money(o.total||0)}</strong></p><p>অর্ডার: <code>${d.id}</code></p>
-   <label>অবস্থা: <select class="status" data-id="${d.id}">${["Pending","Confirmed","Processing","Delivered","Cancelled"].map(s=>`<option ${o.status===s?"selected":""}>${s}</option>`).join("")}</select></label></article>`}).join("");
+   <label>অবস্থা: <select class="status" data-id="${d.id}">${["Pending","Confirmed","Processing","Out for Delivery","Delivered","Cancelled"].map(s=>`<option ${o.status===s?"selected":""}>${s}</option>`).join("")}</select></label></article>`}).join("");
   document.querySelectorAll(".status").forEach(sel=>sel.addEventListener("change",async()=>{try{await updateDoc(doc(db,"orders",sel.dataset.id),{status:sel.value})}catch(e){alert("অবস্থা পরিবর্তন হয়নি: "+e.code)}}));
  },e=>{$("orders").innerHTML='<p class="notice error">অর্ডার দেখা যাচ্ছে না। Security Rules-এ এই অ্যাডমিন UID যুক্ত করতে হবে। ('+e.code+')</p>'});
 }
@@ -214,8 +187,10 @@ onAuthStateChanged(auth,user=>{
  const isAdmin=!!user && user.uid===ADMIN_UID;
  $("adminLogin").classList.toggle("hidden",isAdmin);
  $("adminPanel").classList.toggle("hidden",!isAdmin);
- if(isAdmin){$("adminUid").textContent=user.uid;watchOrders()}
+ if(isAdmin){$("adminUid").textContent=user.uid;watchOrders();if(stopCustomerOrders){stopCustomerOrders();stopCustomerOrders=null}$("customerLogin").classList.remove("hidden");$("customerAccount").classList.add("hidden")}
  else if(stopOrders){stopOrders();stopOrders=null}
+ if(user && user.phoneNumber && !isAdmin){watchCustomerOrders(user)}
+ else if(!user){if(stopCustomerOrders){stopCustomerOrders();stopCustomerOrders=null}$("customerLogin").classList.remove("hidden");$("customerAccount").classList.add("hidden")}
 });
 renderProducts();renderCart();
 </script>
