@@ -90,7 +90,7 @@ footer{text-align:center;padding:24px;color:#748078}
 <input id="prodUnit" placeholder="একক: কেজি / পিস / বোতল">
 </div>
 <div id="imageSearchStatus" class="small">পণ্যের নাম লিখলে উপযুক্ত ছবি খুঁজে দেখাবে।</div>
-<button class="secondary" id="bulkFindImages" type="button">সব চালু পণ্যের ছবি খুঁজুন / Find missing photos</button>
+<button class="secondary" id="bulkFindImages" type="button">সব পণ্যের ছবি খুঁজুন / Find photos for all products</button>
 <img id="productImagePreview" class="product-photo hidden" alt="পণ্যের ছবির প্রিভিউ">
 <input id="prodImage" placeholder="ছবির লিংক / Image URL (ঐচ্ছিক)">
 <p><label><input id="prodActive" type="checkbox" checked style="width:auto"> পণ্য চালু রাখুন / Available for sale</label></p>
@@ -236,8 +236,8 @@ async function findCommonsImage(term){
  return pages[0].imageinfo[0].thumburl||pages[0].imageinfo[0].url;
 }
 async function findMissingProductImages(){
- const btn=$("bulkFindImages"),missing=products.filter(p=>p.active===true&&!p.image&&p.en);
- if(!missing.length){$("imageSearchStatus").textContent="সব চালু পণ্যের ছবি আগে থেকেই আছে।";return}
+ const btn=$("bulkFindImages"),missing=products.filter(p=>!p.image&&p.en);
+ if(!missing.length){$("imageSearchStatus").textContent="সব পণ্যের ছবি আগে থেকেই আছে।";return}
  btn.disabled=true;let found=0,failed=0;
  try{
   for(let i=0;i<missing.length;i++){
@@ -249,7 +249,7 @@ async function findMissingProductImages(){
    renderProducts();renderAdminProducts();
    await new Promise(resolve=>setTimeout(resolve,850));
   }
-  $("imageSearchStatus").textContent="কাজ শেষ। "+found+"টি ছবি পাওয়া ও সংরক্ষণ হয়েছে; "+failed+"টি ছবির জন্য ফল পাওয়া যায়নি। ভুল ছবি থাকলে এডিট করে বদলাবেন।";
+  $("imageSearchStatus").textContent="কাজ শেষ। "+found+"টি ছবির লিংক সংরক্ষণ হয়েছে; "+failed+"টি ছবির ফল পাওয়া যায়নি। প্রতিটি ছবি যাচাই করে নেবেন—ভুল ছবি হলে এডিট করুন।";
  }finally{btn.disabled=false}
 }
 function renderAdminProducts(){
