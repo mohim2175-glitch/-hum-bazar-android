@@ -84,6 +84,8 @@ footer{text-align:center;padding:24px;color:#748078}
 <div class="form-grid two">
 <input id="prodBn" placeholder="পণ্যের বাংলা নাম লিখুন">
 <input id="prodEn" placeholder="Product name (English)">
+<input id="prodBrand" list="bangladeshBrands" placeholder="ব্র্যান্ডের নাম / Brand name">
+<datalist id="bangladeshBrands"><option value="PRAN"><option value="Radhuni"><option value="Fresh"><option value="Teer"><option value="Bashundhara"><option value="ACI Pure"><option value="Square"><option value="Ruchi"><option value="Aarong Dairy"><option value="Danish"><option value="Olympic"><option value="Ifad"><option value="Kazi Farms"><option value="Bengal Meat"></datalist>
 <input id="prodCategory" placeholder="ক্যাটাগরি / Category">
 <input id="prodPrice" type="number" min="0" placeholder="বাজার অনুযায়ী দাম (৳)">
 <input id="prodStock" type="number" min="0" placeholder="স্টক পরিমাণ">
@@ -146,9 +148,9 @@ const money = n => Number(n).toLocaleString("en-US");
 function productName(p){return lang==="bn"?p.bn:p.en}
 function renderProducts(){
  const q=$("search").value.trim().toLowerCase();
- $("products").innerHTML=products.filter(p=>p.active===true&&p.price!==null&&p.price!==undefined&&(p.bn+" "+p.en+" "+(p.category||"")).toLowerCase().includes(q)).map(p=>{
+ $("products").innerHTML=products.filter(p=>p.active===true&&p.price!==null&&p.price!==undefined&&(p.bn+" "+p.en+" "+(p.brand||"")+" "+(p.category||"")).toLowerCase().includes(q)).map(p=>{
  const available=Number(p.stock??0)>0;
- return `<article class="product">${p.image?'<img class="product-photo" src="'+escapeHtml(p.image)+'" alt="'+escapeHtml(productName(p))+'" loading="lazy">':'<div class="emoji">🛒</div>'}<h3>${escapeHtml(productName(p))}</h3><p class="price">৳${money(p.price)} ${escapeHtml(p.unit||"")}</p><p class="product-meta">${escapeHtml(p.category||"")}</p>${p.stock===undefined?"":'<p class="product-meta">স্টক: '+money(p.stock)+'</p>'}<button class="primary add" data-id="${escapeHtml(p.id)}" ${available?"":"disabled"}>${lang==="bn"?"কার্টে যোগ করুন":"Add to cart"}</button></article>`}).join("");
+ return `<article class="product">${p.image?'<img class="product-photo" src="'+escapeHtml(p.image)+'" alt="'+escapeHtml(productName(p))+'" loading="lazy">':'<div class="emoji">🛒</div>'}<h3>${escapeHtml(productName(p))}</h3><p class="price">৳${money(p.price)} ${escapeHtml(p.unit||"")}</p><p class="product-meta">${p.brand?escapeHtml(p.brand)+" · ":""}${escapeHtml(p.category||"")}</p>${p.stock===undefined?"":'<p class="product-meta">স্টক: '+money(p.stock)+'</p>'}<button class="primary add" data-id="${escapeHtml(p.id)}" ${available?"":"disabled"}>${lang==="bn"?"কার্টে যোগ করুন":"Add to cart"}</button></article>`}).join("");
  document.querySelectorAll(".add").forEach(b=>b.addEventListener("click",()=>{const id=b.dataset.id,p=products.find(x=>x.id===id);if(p&&p.stock!==undefined&&Number(cart[id]||0)>=Number(p.stock)){alert("পর্যাপ্ত স্টক নেই");return}cart[id]=(cart[id]||0)+1;renderCart()}));
 }
 function renderCart(){
@@ -177,7 +179,7 @@ $("placeOrder").onclick=async()=>{
  if(!entries.length){$("orderMessage").innerHTML='<p class="notice">প্রথমে কার্টে পণ্য যোগ করুন।</p>';return}
  const customerName=$("customerName").value.trim(),phone=$("phone").value.trim(),address=$("address").value.trim();
  if(!customerName||!phone||!address){$("orderMessage").innerHTML='<p class="notice">নাম, মোবাইল নম্বর ও ঠিকানা পূরণ করুন।</p>';return}
- const orderItems=entries.map(p=>({id:p.id,name:p.bn,englishName:p.en,price:p.price,quantity:cart[p.id],subtotal:p.price*cart[p.id]}));
+ const orderItems=entries.map(p=>({id:p.id,name:p.bn,englishName:p.en,brand:p.brand||"",price:p.price,quantity:cart[p.id],subtotal:p.price*cart[p.id]}));
  const total=orderItems.reduce((s,p)=>s+p.subtotal,0);
  const phoneE164=toE164(phone);
  if(!phoneE164||!/^\+8801[3-9]\d{8}$/.test(phoneE164)){$("orderMessage").innerHTML='<p class="notice error">সঠিক বাংলাদেশি মোবাইল নম্বর দিন। উদাহরণ: 01812345678</p>';return}
@@ -212,7 +214,7 @@ function watchOrders(){
 const ADMIN_UID = "e8hi9RYZnlO4eecRaSqgogITZaZ2";
 
 let stopProducts=null, imageLookupTimer=null;
-function resetProductForm(){["editProductId","prodBn","prodEn","prodCategory","prodPrice","prodStock","prodUnit","prodImage"].forEach(id=>$(id).value="");$("prodActive").checked=true;$("productImagePreview").classList.add("hidden");$("imageSearchStatus").textContent="পণ্যের নাম লিখলে উপযুক্ত ছবি খুঁজে দেখাবে।"}
+function resetProductForm(){["editProductId","prodBn","prodEn","prodBrand","prodCategory","prodPrice","prodStock","prodUnit","prodImage"].forEach(id=>$(id).value="");$("prodActive").checked=true;$("productImagePreview").classList.add("hidden");$("imageSearchStatus").textContent="পণ্যের নাম লিখলে উপযুক্ত ছবি খুঁজে দেখাবে।"}
 async function findProductImage(){
  const bn=$("prodBn").value.trim(),en=$("prodEn").value.trim(),term=en||bn;
  if(term.length<2)return;
@@ -253,8 +255,8 @@ async function findMissingProductImages(){
  }finally{btn.disabled=false}
 }
 function renderAdminProducts(){
- $("adminProductsList").innerHTML=products.map(p=>'<article class="admin-order"><strong>'+escapeHtml(p.bn)+' / '+escapeHtml(p.en)+'</strong><p>'+(p.price===null||p.price===undefined?"দাম নির্ধারণ হয়নি":"৳"+money(p.price))+' · স্টক: '+(p.stock===undefined?"নির্ধারিত নয়":money(p.stock))+' '+escapeHtml(p.unit||'')+' · '+escapeHtml(p.category||'')+'</p><button class="secondary product-edit" data-id="'+escapeHtml(p.id)+'">এডিট / Edit</button> <button class="secondary product-delete" data-id="'+escapeHtml(p.id)+'">মুছুন / Delete</button></article>').join("");
- document.querySelectorAll(".product-edit").forEach(b=>b.onclick=()=>{const p=products.find(x=>x.id===b.dataset.id);if(!p)return;$("editProductId").value=p.id;$("prodBn").value=p.bn||"";$("prodEn").value=p.en||"";$("prodCategory").value=p.category||"";$("prodPrice").value=p.price??"";$("prodStock").value=p.stock??0;$("prodUnit").value=p.unit||"";$("prodImage").value=p.image||"";$("prodActive").checked=p.active!==false;if(p.image){$("productImagePreview").src=p.image;$("productImagePreview").classList.remove("hidden")}else $("productImagePreview").classList.add("hidden");$("imageSearchStatus").textContent="নাম বদলালে নতুন ছবি খুঁজবে।"});
+ $("adminProductsList").innerHTML=products.map(p=>'<article class="admin-order"><strong>'+escapeHtml(p.bn)+' / '+escapeHtml(p.en)+(p.brand?' · '+escapeHtml(p.brand):'')+'</strong><p>'+(p.price===null||p.price===undefined?"দাম নির্ধারণ হয়নি":"৳"+money(p.price))+' · স্টক: '+(p.stock===undefined?"নির্ধারিত নয়":money(p.stock))+' '+escapeHtml(p.unit||'')+' · '+escapeHtml(p.category||'')+'</p><button class="secondary product-edit" data-id="'+escapeHtml(p.id)+'">এডিট / Edit</button> <button class="secondary product-delete" data-id="'+escapeHtml(p.id)+'">মুছুন / Delete</button></article>').join("");
+ document.querySelectorAll(".product-edit").forEach(b=>b.onclick=()=>{const p=products.find(x=>x.id===b.dataset.id);if(!p)return;$("editProductId").value=p.id;$("prodBn").value=p.bn||"";$("prodEn").value=p.en||"";$("prodBrand").value=p.brand||"";$("prodCategory").value=p.category||"";$("prodPrice").value=p.price??"";$("prodStock").value=p.stock??0;$("prodUnit").value=p.unit||"";$("prodImage").value=p.image||"";$("prodActive").checked=p.active!==false;if(p.image){$("productImagePreview").src=p.image;$("productImagePreview").classList.remove("hidden")}else $("productImagePreview").classList.add("hidden");$("imageSearchStatus").textContent="নাম বদলালে নতুন ছবি খুঁজবে।"});
  document.querySelectorAll(".product-delete").forEach(b=>b.onclick=async()=>{if(!confirm("এই পণ্যটি মুছে ফেলবেন?"))return;try{await deleteDoc(doc(db,"products",b.dataset.id));$("productAdminMessage").textContent="পণ্য মুছে ফেলা হয়েছে।"}catch(e){$("productAdminMessage").textContent="মুছতে পারেনি: "+e.code+" — Firestore Rules দেখুন।"}});
 }
 function watchProducts(){
@@ -272,7 +274,7 @@ $("saveProduct").onclick=async()=>{
  const bn=$("prodBn").value.trim(),en=$("prodEn").value.trim(),price=Number($("prodPrice").value),stock=Number($("prodStock").value);
  if(!bn||!en||$("prodPrice").value===""||$("prodStock").value===""||price<0||stock<0){$("productAdminMessage").textContent="বাংলা ও ইংরেজি নাম, দাম এবং স্টক পূরণ করুন।";return}
  const id=$("editProductId").value||("p"+Date.now());
- const item={bn,en,category:$("prodCategory").value.trim(),price,stock,unit:$("prodUnit").value.trim(),image:$("prodImage").value.trim(),active:$("prodActive").checked,updatedAt:serverTimestamp()};
+ const item={bn,en,brand:$("prodBrand").value.trim(),category:$("prodCategory").value.trim(),price,stock,unit:$("prodUnit").value.trim(),image:$("prodImage").value.trim(),active:$("prodActive").checked,updatedAt:serverTimestamp()};
  $("saveProduct").disabled=true;
  try{await setDoc(doc(db,"products",id),item,{merge:true});$("productAdminMessage").textContent="পণ্য সংরক্ষণ হয়েছে।";resetProductForm()}
  catch(e){$("productAdminMessage").textContent="সংরক্ষণ হয়নি: "+e.code+" — Firestore Rules আপডেট করতে হবে।"}
