@@ -149,11 +149,22 @@ let stopOrders = null;
 const $ = id => document.getElementById(id);
 const money = n => Number(n).toLocaleString("en-US");
 function productName(p){return lang==="bn"?p.bn:p.en}
+const verifiedBangladeshImages = {
+ "spice-turmeric":"https://www.littleindia.pl/media/products/ce93d5bca7c43b6ad5eb58a7ea890d04/images/thumbnail/big_8941100510032.webp?lm=1781301790",
+ "spice-chili":"https://i.chaldn.com/_mpimage/radhuni-chilli-morich-powder-200-gm?q=best&src=https%3A%2F%2Feggyolk.chaldal.com%2Fapi%2FPicture%2FRaw%3FpictureId%3D132510&v=1",
+ "spice-cumin":"https://agorastorageacount.blob.core.windows.net/img/product/10003027.png",
+ "noodles":"https://www.pranfoods.net/storage/products/06449407-20ad-4cef-ba4b-b2fd2641210b.png",
+ "juice":"https://d2t8nl1y0ie1km.cloudfront.net/images/thumbs/6661452e245cbc9913793606_Pran-Mango-Fruit-Drink-1L_1.webp",
+ "tissue":"https://cdn.othoba.com/images/thumbs/0294968_bashundhara-facial-tissue-100x2-sheet.jpeg",
+ "toilet-paper":"https://www.arogga.com/_next/image?q=75&url=https%3A%2F%2Fcdn2.arogga.com%2FeyJidWNrZXQiOiJhcm9nZ2EiLCJrZXkiOiJQcm9kdWN0LXBfaW1hZ2VzXC8zNDkwMVwvMzQ5MDEtMDQ4MTc4N19iYXNodW5kaGFyYS10b2lsZXQtdGlzc3VlLXJlZ3VsYXItd2hpdGUteHUzajlwLmpwZWciLCJlZGl0cyI6eyJyZXNpemUiOnsid2lkdGgiOjEwMDAsImhlaWdodCI6MTAwMCwiZml0Ijoib3V0c2lkZSJ9LCJvdmVybGF5V2l0aCI6eyJidWNrZXQiOiJhcm9nZ2EiLCJrZXkiOiJtaXNjXC93bS5wbmciLCJhbHBoYSI6OTB9fX0%3D&w=1280",
+ "milk":"https://badami.com.bd/public/uploads/all/EPkySQh5rQHnfs0saoWRnIxSJwmBnBjRWQGED4LG.webp"
+};
+function productImage(p){return p.image||verifiedBangladeshImages[p.id]||""}
 let selectedCategory="";
 function renderCategories(){
  const catalog=products;
  const cats=[...new Set(catalog.map(p=>p.category||"অন্যান্য"))].sort((a,b)=>a.localeCompare(b,"bn"));
- $("categoryGrid").innerHTML=cats.map(cat=>{const list=catalog.filter(p=>(p.category||"অন্যান্য")===cat),cover=list.find(p=>p.image)?.image;return '<button type="button" class="category-card" data-category="'+escapeHtml(cat)+'">'+(cover?'<img src="'+escapeHtml(cover)+'" alt="'+escapeHtml(cat)+'" loading="lazy">':'<div class="emoji" style="height:112px;display:grid;place-items:center">🛍️</div>')+'<strong>'+escapeHtml(cat)+'</strong><small>'+list.length+'টি পণ্য / Products</small></button>'}).join("");
+ $("categoryGrid").innerHTML=cats.map(cat=>{const list=catalog.filter(p=>(p.category||"অন্যান্য")===cat),cover=list.map(productImage).find(Boolean);return '<button type="button" class="category-card" data-category="'+escapeHtml(cat)+'">'+(cover?'<img src="'+escapeHtml(cover)+'" alt="'+escapeHtml(cat)+'" loading="lazy">':'<div class="emoji" style="height:112px;display:grid;place-items:center">🛍️</div>')+'<strong>'+escapeHtml(cat)+'</strong><small>'+list.length+'টি পণ্য / Products</small></button>'}).join("");
  $("categorySection").classList.toggle("hidden",!!selectedCategory||!!$("search").value.trim());
  $("categoryBack").classList.toggle("hidden",!selectedCategory);
  document.querySelectorAll(".category-card").forEach(b=>b.addEventListener("click",()=>{selectedCategory=b.dataset.category;$("search").value="";renderCategories();renderProducts();$("productsTitle").scrollIntoView({behavior:"smooth",block:"start"})}));
@@ -162,7 +173,7 @@ function renderProducts(){
  const q=$("search").value.trim().toLowerCase();
  const list=products.filter(p=>(!selectedCategory||(p.category||"অন্যান্য")===selectedCategory)&&(p.bn+" "+p.en+" "+(p.brand||"")+" "+(p.category||"")).toLowerCase().includes(q));
  $("products").innerHTML=list.map(p=>{
- return `<article class="product">${p.image?'<img class="product-photo" src="'+escapeHtml(p.image)+'" alt="'+escapeHtml(productName(p))+'" loading="lazy">':'<div class="emoji">🛒</div>'}<h3>${escapeHtml(productName(p))}</h3><p class="product-meta">${p.brand?escapeHtml(p.brand)+" · ":""}${escapeHtml(p.category||"")}</p><button class="primary add" data-id="${escapeHtml(p.id)}">${lang==="bn"?"কার্টে যোগ করুন":"Add to cart"}</button></article>`}).join("");
+ return `<article class="product">${productImage(p)?'<img class="product-photo" src="'+escapeHtml(productImage(p))+'" alt="'+escapeHtml(productName(p))+'" loading="lazy">':'<div class="emoji">🛒</div>'}<h3>${escapeHtml(productName(p))}</h3><p class="product-meta">${p.brand?escapeHtml(p.brand)+" · ":""}${escapeHtml(p.category||"")}</p><button class="primary add" data-id="${escapeHtml(p.id)}">${lang==="bn"?"কার্টে যোগ করুন":"Add to cart"}</button></article>`}).join("");
  $("productsTitle").textContent=selectedCategory?selectedCategory:(lang==="bn"?"আমাদের পণ্য":"Our Products");
  document.querySelectorAll(".add").forEach(b=>b.addEventListener("click",()=>{const id=b.dataset.id;if(products.some(p=>p.id===id)){cart[id]=(cart[id]||0)+1;renderCart()}}));
 }
