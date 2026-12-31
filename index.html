@@ -20,6 +20,7 @@ nav button,.secondary{border:1px solid #d8e6dc;background:white;color:var(--gree
 h2{color:var(--dark);font-size:21px}
 .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .product,.panel{background:white;padding:15px;border-radius:13px;box-shadow:0 2px 9px #0000000c}
+.category-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.category-card{border:0;background:white;padding:0 0 10px;border-radius:13px;overflow:hidden;text-align:left;box-shadow:0 2px 9px #0000000c;color:var(--ink)}.category-card img{width:100%;height:112px;object-fit:cover;display:block;background:var(--pale)}.category-card strong{display:block;padding:9px 10px 0;font-size:14px}.category-card small{display:block;padding:4px 10px;color:#66736a}.category-back{margin:0 0 12px}@media(min-width:650px){.category-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
 .product h3{font-size:16px;min-height:38px;margin:8px 0 5px}.product-photo{display:block;width:100%;height:120px;object-fit:cover;border-radius:10px;background:var(--pale)}
 .product .emoji{font-size:34px;background:var(--pale);border-radius:10px;padding:12px}
 .price{color:var(--green);font-weight:bold}
@@ -51,6 +52,8 @@ footer{text-align:center;padding:24px;color:#748078}
 <main class="container">
 <section class="hero"><strong id="welcome">তাজা বাজার, সহজ ডেলিভারি!</strong><p id="welcomeSub">আপনার প্রয়োজনীয় বাজার ঘরে বসেই অর্ডার করুন।</p></section>
 <input class="search" id="search" placeholder="পণ্য খুঁজুন / Search products">
+<section id="categorySection"><h2 id="categoryTitle">ক্যাটাগরি অনুযায়ী বাজার করুন</h2><div class="category-grid" id="categoryGrid"></div></section>
+<button class="secondary category-back hidden" id="categoryBack" type="button">← সব ক্যাটাগরি / All categories</button>
 <h2 id="productsTitle">আমাদের পণ্য</h2>
 <div class="grid" id="products"></div>
 <section id="cartSection">
@@ -146,11 +149,22 @@ let stopOrders = null;
 const $ = id => document.getElementById(id);
 const money = n => Number(n).toLocaleString("en-US");
 function productName(p){return lang==="bn"?p.bn:p.en}
+let selectedCategory="";
+function renderCategories(){
+ const active=products.filter(p=>p.active===true&&p.price!==null&&p.price!==undefined);
+ const cats=[...new Set(active.map(p=>p.category||"অন্যান্য"))].sort((a,b)=>a.localeCompare(b,"bn"));
+ $("categoryGrid").innerHTML=cats.map(cat=>{const list=active.filter(p=>(p.category||"অন্যান্য")===cat),cover=list.find(p=>p.image)?.image;return '<button type="button" class="category-card" data-category="'+escapeHtml(cat)+'">'+(cover?'<img src="'+escapeHtml(cover)+'" alt="'+escapeHtml(cat)+'" loading="lazy">':'<div class="emoji" style="height:112px;display:grid;place-items:center">🛍️</div>')+'<strong>'+escapeHtml(cat)+'</strong><small>'+list.length+'টি পণ্য / Products</small></button>'}).join("");
+ $("categorySection").classList.toggle("hidden",!!selectedCategory||!!$("search").value.trim());
+ $("categoryBack").classList.toggle("hidden",!selectedCategory);
+ document.querySelectorAll(".category-card").forEach(b=>b.addEventListener("click",()=>{selectedCategory=b.dataset.category;$("search").value="";renderCategories();renderProducts();$("productsTitle").scrollIntoView({behavior:"smooth",block:"start"})}));
+}
 function renderProducts(){
  const q=$("search").value.trim().toLowerCase();
- $("products").innerHTML=products.filter(p=>p.active===true&&p.price!==null&&p.price!==undefined&&(p.bn+" "+p.en+" "+(p.brand||"")+" "+(p.category||"")).toLowerCase().includes(q)).map(p=>{
+ const list=products.filter(p=>p.active===true&&p.price!==null&&p.price!==undefined&&(!selectedCategory||(p.category||"অন্যান্য")===selectedCategory)&&(p.bn+" "+p.en+" "+(p.brand||"")+" "+(p.category||"")).toLowerCase().includes(q));
+ $("products").innerHTML=list.map(p=>{
  const available=Number(p.stock??0)>0;
  return `<article class="product">${p.image?'<img class="product-photo" src="'+escapeHtml(p.image)+'" alt="'+escapeHtml(productName(p))+'" loading="lazy">':'<div class="emoji">🛒</div>'}<h3>${escapeHtml(productName(p))}</h3><p class="price">৳${money(p.price)} ${escapeHtml(p.unit||"")}</p><p class="product-meta">${p.brand?escapeHtml(p.brand)+" · ":""}${escapeHtml(p.category||"")}</p>${p.stock===undefined?"":'<p class="product-meta">স্টক: '+money(p.stock)+'</p>'}<button class="primary add" data-id="${escapeHtml(p.id)}" ${available?"":"disabled"}>${lang==="bn"?"কার্টে যোগ করুন":"Add to cart"}</button></article>`}).join("");
+ $("productsTitle").textContent=selectedCategory?selectedCategory:(lang==="bn"?"আমাদের পণ্য":"Our Products");
  document.querySelectorAll(".add").forEach(b=>b.addEventListener("click",()=>{const id=b.dataset.id,p=products.find(x=>x.id===id);if(p&&p.stock!==undefined&&Number(cart[id]||0)>=Number(p.stock)){alert("পর্যাপ্ত স্টক নেই");return}cart[id]=(cart[id]||0)+1;renderCart()}));
 }
 function renderCart(){
@@ -160,12 +174,13 @@ function renderCart(){
  document.querySelectorAll(".remove").forEach(b=>b.addEventListener("click",()=>{const id=b.dataset.id;cart[id]--;if(cart[id]<=0)delete cart[id];renderCart()}));
  $("total").textContent=money(entries.reduce((sum,p)=>sum+p.price*cart[p.id],0));
 }
-function setLanguage(l){lang=l;$("welcome").textContent=l==="bn"?"তাজা বাজার, সহজ ডেলিভারি!":"Fresh groceries, delivered simply!";$("welcomeSub").textContent=l==="bn"?"আপনার প্রয়োজনীয় বাজার ঘরে বসেই অর্ডার করুন।":"Order your daily essentials from home.";$("productsTitle").textContent=l==="bn"?"আমাদের পণ্য":"Our Products";$("cartTitle").textContent=l==="bn"?"আপনার কার্ট":"Your Cart";$("customerTitle").textContent=l==="bn"?"ডেলিভারির তথ্য":"Delivery details";$("trackingTitle").textContent=l==="bn"?"অর্ডার ট্র্যাকিং":"Track Order";$("trackingHelp").textContent=l==="bn"?"অর্ডার নম্বর ও অর্ডারের সময় দেওয়া মোবাইল নম্বর লিখুন।":"Enter your order ID and the phone number used for the order.";$("sendOtp").textContent=l==="bn"?"SMS OTP পাঠান":"Send SMS OTP";$("verifyOtp").textContent=l==="bn"?"OTP যাচাই করুন":"Verify OTP";$("totalLabel").textContent=l==="bn"?"মোট":"Total";$("placeOrder").textContent=l==="bn"?"অর্ডার নিশ্চিত করুন":"Place Order";renderProducts();renderCart()}
+function setLanguage(l){lang=l;$("categoryTitle").textContent=l==="bn"?"ক্যাটাগরি অনুযায়ী বাজার করুন":"Shop by Category";$("categoryBack").textContent=l==="bn"?"← সব ক্যাটাগরি":"← All categories";$("welcome").textContent=l==="bn"?"তাজা বাজার, সহজ ডেলিভারি!":"Fresh groceries, delivered simply!";$("welcomeSub").textContent=l==="bn"?"আপনার প্রয়োজনীয় বাজার ঘরে বসেই অর্ডার করুন।":"Order your daily essentials from home.";$("productsTitle").textContent=l==="bn"?"আমাদের পণ্য":"Our Products";$("cartTitle").textContent=l==="bn"?"আপনার কার্ট":"Your Cart";$("customerTitle").textContent=l==="bn"?"ডেলিভারির তথ্য":"Delivery details";$("trackingTitle").textContent=l==="bn"?"অর্ডার ট্র্যাকিং":"Track Order";$("trackingHelp").textContent=l==="bn"?"অর্ডার নম্বর ও অর্ডারের সময় দেওয়া মোবাইল নম্বর লিখুন।":"Enter your order ID and the phone number used for the order.";$("sendOtp").textContent=l==="bn"?"SMS OTP পাঠান":"Send SMS OTP";$("verifyOtp").textContent=l==="bn"?"OTP যাচাই করুন":"Verify OTP";$("totalLabel").textContent=l==="bn"?"মোট":"Total";$("placeOrder").textContent=l==="bn"?"অর্ডার নিশ্চিত করুন":"Place Order";renderProducts();renderCart()}
 $("bnBtn").onclick=()=>setLanguage("bn");$("enBtn").onclick=()=>setLanguage("en");
 $("cartJump").onclick=()=>$("cartSection").scrollIntoView({behavior:"smooth"});
 $("myOrdersJump").onclick=()=>$("customerOrdersSection").scrollIntoView({behavior:"smooth"});
 $("adminJump").onclick=()=>{$("adminSection").classList.toggle("hidden");$("adminSection").scrollIntoView({behavior:"smooth"})};
-$("search").addEventListener("input",renderProducts);
+$("search").addEventListener("input",()=>{selectedCategory="";renderCategories();renderProducts()});
+$("categoryBack").onclick=()=>{selectedCategory="";$("search").value="";renderCategories();renderProducts();$("categorySection").scrollIntoView({behavior:"smooth"})};
 const statusLabels = {Pending:["অর্ডার দেওয়া হয়েছে","Order placed"],Confirmed:["অর্ডার গ্রহণ করা হয়েছে","Order received"],Processing:["প্যাকিং / প্রস্তুত হচ্ছে","Processing"],"Out for Delivery":["ডেলিভারির পথে","Out for Delivery"],Delivered:["ডেলিভারি সম্পন্ন","Delivered"],Cancelled:["বাতিল","Cancelled"]};
 function toE164(v){let d=String(v||"").replace(/\D/g,"");if(d.startsWith("0"))d="880"+d.slice(1);else if(!d.startsWith("880")&&!String(v||"").trim().startsWith("+"))return null;return "+"+d}
 let otpConfirmation=null, recaptchaVerifier=null, stopCustomerOrders=null;
@@ -263,7 +278,7 @@ function watchProducts(){
  if(stopProducts)stopProducts();
  stopProducts=onSnapshot(collection(db,"products"),snap=>{
   if(!snap.empty){const saved=new Map(snap.docs.map(d=>[d.id,{id:d.id,...d.data()}]));products=products.map(p=>saved.get(p.id)||p);for(const [id,p] of saved)if(!products.some(x=>x.id===id))products.push(p);}
-  renderProducts();renderCart();renderAdminProducts();
+  renderCategories();renderProducts();renderCart();renderAdminProducts();
  },e=>{$("productAdminMessage").textContent="পণ্য লোড হয়নি: "+e.code+" — Firestore Rules আপডেট প্রয়োজন।"});
 }
 $("bulkFindImages").addEventListener("click",findMissingProductImages);
@@ -291,7 +306,7 @@ onAuthStateChanged(auth,user=>{
  if(user && user.phoneNumber && !isAdmin){watchCustomerOrders(user)}
  else if(!user){if(stopCustomerOrders){stopCustomerOrders();stopCustomerOrders=null}$("customerLogin").classList.remove("hidden");$("customerAccount").classList.add("hidden")}
 });
-renderProducts();renderCart();
+renderCategories();renderProducts();renderCart();
 </script>
 </body>
 </html>
