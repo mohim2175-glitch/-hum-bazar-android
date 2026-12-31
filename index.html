@@ -58,7 +58,7 @@ footer{text-align:center;padding:24px;color:#748078}
 <div class="grid" id="products"></div>
 <section id="cartSection">
 <h2 id="cartTitle">আপনার কার্ট</h2>
-<div class="panel"><div id="cart"></div><p><strong id="totalLabel">মোট</strong>: ৳<span id="total">0</span></p>
+<div class="panel"><div id="cart"></div><p><strong id="totalLabel">মোট</strong>: <span id="total">দাম পরে নিশ্চিত করা হবে</span></p>
 <h3 id="customerTitle">ডেলিভারির তথ্য</h3>
 <div class="form-grid two">
 <input id="customerName" autocomplete="name" placeholder="আপনার নাম / Your name">
@@ -95,7 +95,7 @@ footer{text-align:center;padding:24px;color:#748078}
 <input id="prodUnit" placeholder="একক: কেজি / পিস / বোতল">
 </div>
 <div id="imageSearchStatus" class="small">পণ্যের নাম লিখলে উপযুক্ত ছবি খুঁজে দেখাবে।</div>
-<button class="secondary" id="bulkFindImages" type="button">সব পণ্যের ছবি খুঁজুন / Find photos for all products</button>
+<button class="secondary" id="bulkFindImages" type="button">সব ৩০৬টি পণ্য চালু করুন / Enable all catalog products</button>
 <img id="productImagePreview" class="product-photo hidden" alt="পণ্যের ছবির প্রিভিউ">
 <input id="prodImage" placeholder="ছবির লিংক / Image URL (ঐচ্ছিক)">
 <p><label><input id="prodActive" type="checkbox" checked style="width:auto"> পণ্য চালু রাখুন / Available for sale</label></p>
@@ -151,28 +151,27 @@ const money = n => Number(n).toLocaleString("en-US");
 function productName(p){return lang==="bn"?p.bn:p.en}
 let selectedCategory="";
 function renderCategories(){
- const active=products.filter(p=>p.active===true&&p.price!==null&&p.price!==undefined);
- const cats=[...new Set(active.map(p=>p.category||"অন্যান্য"))].sort((a,b)=>a.localeCompare(b,"bn"));
- $("categoryGrid").innerHTML=cats.map(cat=>{const list=active.filter(p=>(p.category||"অন্যান্য")===cat),cover=list.find(p=>p.image)?.image;return '<button type="button" class="category-card" data-category="'+escapeHtml(cat)+'">'+(cover?'<img src="'+escapeHtml(cover)+'" alt="'+escapeHtml(cat)+'" loading="lazy">':'<div class="emoji" style="height:112px;display:grid;place-items:center">🛍️</div>')+'<strong>'+escapeHtml(cat)+'</strong><small>'+list.length+'টি পণ্য / Products</small></button>'}).join("");
+ const catalog=products;
+ const cats=[...new Set(catalog.map(p=>p.category||"অন্যান্য"))].sort((a,b)=>a.localeCompare(b,"bn"));
+ $("categoryGrid").innerHTML=cats.map(cat=>{const list=catalog.filter(p=>(p.category||"অন্যান্য")===cat),cover=list.find(p=>p.image)?.image;return '<button type="button" class="category-card" data-category="'+escapeHtml(cat)+'">'+(cover?'<img src="'+escapeHtml(cover)+'" alt="'+escapeHtml(cat)+'" loading="lazy">':'<div class="emoji" style="height:112px;display:grid;place-items:center">🛍️</div>')+'<strong>'+escapeHtml(cat)+'</strong><small>'+list.length+'টি পণ্য / Products</small></button>'}).join("");
  $("categorySection").classList.toggle("hidden",!!selectedCategory||!!$("search").value.trim());
  $("categoryBack").classList.toggle("hidden",!selectedCategory);
  document.querySelectorAll(".category-card").forEach(b=>b.addEventListener("click",()=>{selectedCategory=b.dataset.category;$("search").value="";renderCategories();renderProducts();$("productsTitle").scrollIntoView({behavior:"smooth",block:"start"})}));
 }
 function renderProducts(){
  const q=$("search").value.trim().toLowerCase();
- const list=products.filter(p=>p.active===true&&p.price!==null&&p.price!==undefined&&(!selectedCategory||(p.category||"অন্যান্য")===selectedCategory)&&(p.bn+" "+p.en+" "+(p.brand||"")+" "+(p.category||"")).toLowerCase().includes(q));
+ const list=products.filter(p=>(!selectedCategory||(p.category||"অন্যান্য")===selectedCategory)&&(p.bn+" "+p.en+" "+(p.brand||"")+" "+(p.category||"")).toLowerCase().includes(q));
  $("products").innerHTML=list.map(p=>{
- const available=Number(p.stock??0)>0;
- return `<article class="product">${p.image?'<img class="product-photo" src="'+escapeHtml(p.image)+'" alt="'+escapeHtml(productName(p))+'" loading="lazy">':'<div class="emoji">🛒</div>'}<h3>${escapeHtml(productName(p))}</h3><p class="price">৳${money(p.price)} ${escapeHtml(p.unit||"")}</p><p class="product-meta">${p.brand?escapeHtml(p.brand)+" · ":""}${escapeHtml(p.category||"")}</p>${p.stock===undefined?"":'<p class="product-meta">স্টক: '+money(p.stock)+'</p>'}<button class="primary add" data-id="${escapeHtml(p.id)}" ${available?"":"disabled"}>${lang==="bn"?"কার্টে যোগ করুন":"Add to cart"}</button></article>`}).join("");
+ return `<article class="product">${p.image?'<img class="product-photo" src="'+escapeHtml(p.image)+'" alt="'+escapeHtml(productName(p))+'" loading="lazy">':'<div class="emoji">🛒</div>'}<h3>${escapeHtml(productName(p))}</h3><p class="product-meta">${p.brand?escapeHtml(p.brand)+" · ":""}${escapeHtml(p.category||"")}</p><button class="primary add" data-id="${escapeHtml(p.id)}">${lang==="bn"?"কার্টে যোগ করুন":"Add to cart"}</button></article>`}).join("");
  $("productsTitle").textContent=selectedCategory?selectedCategory:(lang==="bn"?"আমাদের পণ্য":"Our Products");
- document.querySelectorAll(".add").forEach(b=>b.addEventListener("click",()=>{const id=b.dataset.id,p=products.find(x=>x.id===id);if(p&&p.stock!==undefined&&Number(cart[id]||0)>=Number(p.stock)){alert("পর্যাপ্ত স্টক নেই");return}cart[id]=(cart[id]||0)+1;renderCart()}));
+ document.querySelectorAll(".add").forEach(b=>b.addEventListener("click",()=>{const id=b.dataset.id;if(products.some(p=>p.id===id)){cart[id]=(cart[id]||0)+1;renderCart()}}));
 }
 function renderCart(){
  const entries=products.filter(p=>cart[p.id]);
  $("count").textContent=Object.values(cart).reduce((a,b)=>a+b,0);
- $("cart").innerHTML=entries.length?entries.map(p=>`<div class="cart-row">${productName(p)} × ${cart[p.id]} — ৳${money(p.price*cart[p.id])} <button class="secondary remove" data-id="${p.id}">${lang==="bn"?"একটি কমান":"Remove one"}</button></div>`).join(""):(lang==="bn"?"কার্ট খালি":"Your cart is empty");
+ $("cart").innerHTML=entries.length?entries.map(p=>`<div class="cart-row">${escapeHtml(productName(p))} × ${cart[p.id]} <button class="secondary remove" data-id="${escapeHtml(p.id)}">${lang==="bn"?"একটি কমান":"Remove one"}</button></div>`).join(""):(lang==="bn"?"কার্ট খালি":"Your cart is empty");
  document.querySelectorAll(".remove").forEach(b=>b.addEventListener("click",()=>{const id=b.dataset.id;cart[id]--;if(cart[id]<=0)delete cart[id];renderCart()}));
- $("total").textContent=money(entries.reduce((sum,p)=>sum+p.price*cart[p.id],0));
+ $("total").textContent=lang==="bn"?"দাম পরে নিশ্চিত করা হবে":"Price to be confirmed";
 }
 function setLanguage(l){lang=l;$("categoryTitle").textContent=l==="bn"?"ক্যাটাগরি অনুযায়ী বাজার করুন":"Shop by Category";$("categoryBack").textContent=l==="bn"?"← সব ক্যাটাগরি":"← All categories";$("welcome").textContent=l==="bn"?"তাজা বাজার, সহজ ডেলিভারি!":"Fresh groceries, delivered simply!";$("welcomeSub").textContent=l==="bn"?"আপনার প্রয়োজনীয় বাজার ঘরে বসেই অর্ডার করুন।":"Order your daily essentials from home.";$("productsTitle").textContent=l==="bn"?"আমাদের পণ্য":"Our Products";$("cartTitle").textContent=l==="bn"?"আপনার কার্ট":"Your Cart";$("customerTitle").textContent=l==="bn"?"ডেলিভারির তথ্য":"Delivery details";$("trackingTitle").textContent=l==="bn"?"অর্ডার ট্র্যাকিং":"Track Order";$("trackingHelp").textContent=l==="bn"?"অর্ডার নম্বর ও অর্ডারের সময় দেওয়া মোবাইল নম্বর লিখুন।":"Enter your order ID and the phone number used for the order.";$("sendOtp").textContent=l==="bn"?"SMS OTP পাঠান":"Send SMS OTP";$("verifyOtp").textContent=l==="bn"?"OTP যাচাই করুন":"Verify OTP";$("totalLabel").textContent=l==="bn"?"মোট":"Total";$("placeOrder").textContent=l==="bn"?"অর্ডার নিশ্চিত করুন":"Place Order";renderProducts();renderCart()}
 $("bnBtn").onclick=()=>setLanguage("bn");$("enBtn").onclick=()=>setLanguage("en");
@@ -194,8 +193,8 @@ $("placeOrder").onclick=async()=>{
  if(!entries.length){$("orderMessage").innerHTML='<p class="notice">প্রথমে কার্টে পণ্য যোগ করুন।</p>';return}
  const customerName=$("customerName").value.trim(),phone=$("phone").value.trim(),address=$("address").value.trim();
  if(!customerName||!phone||!address){$("orderMessage").innerHTML='<p class="notice">নাম, মোবাইল নম্বর ও ঠিকানা পূরণ করুন।</p>';return}
- const orderItems=entries.map(p=>({id:p.id,name:p.bn,englishName:p.en,brand:p.brand||"",price:p.price,quantity:cart[p.id],subtotal:p.price*cart[p.id]}));
- const total=orderItems.reduce((s,p)=>s+p.subtotal,0);
+ const orderItems=entries.map(p=>({id:p.id,name:p.bn,englishName:p.en,brand:p.brand||"",category:p.category||"",unit:p.unit||"",quantity:cart[p.id]}));
+ const total=null;
  const phoneE164=toE164(phone);
  if(!phoneE164||!/^\+8801[3-9]\d{8}$/.test(phoneE164)){$("orderMessage").innerHTML='<p class="notice error">সঠিক বাংলাদেশি মোবাইল নম্বর দিন। উদাহরণ: 01812345678</p>';return}
  $("placeOrder").disabled=true;$("placeOrder").textContent="অর্ডার পাঠানো হচ্ছে…";
@@ -300,7 +299,20 @@ function watchProducts(){
   renderCategories();renderProducts();renderCart();renderAdminProducts();
  },e=>{$("productAdminMessage").textContent="পণ্য লোড হয়নি: "+e.code+" — Firestore Rules আপডেট প্রয়োজন।"});
 }
-$("bulkFindImages").addEventListener("click",findMissingProductImages);
+$("bulkFindImages").addEventListener("click",async()=>{
+ const btn=$("bulkFindImages");btn.disabled=true;let saved=0,failed=0;
+ $("imageSearchStatus").textContent="৩০৬টি পণ্য চালু করা হচ্ছে…";
+ try{
+  for(let i=0;i<products.length;i++){
+   const p=products[i];
+   try{await setDoc(doc(db,"products",p.id),{active:true},{merge:true});p.active=true;saved++}
+   catch(e){failed++}
+   if(i%10===0){$("imageSearchStatus").textContent="পণ্য চালু হচ্ছে "+(i+1)+"/"+products.length+"…"}
+  }
+  renderCategories();renderProducts();renderAdminProducts();
+  $("imageSearchStatus").textContent=saved+"টি পণ্য চালু হয়েছে। দাম ও স্টক অপরিবর্তিত আছে। ছবির জন্য প্রতিটি পণ্যের বাংলাদেশি ছবি যাচাই করে যোগ করতে হবে।"+(failed?" ব্যর্থ: "+failed:"");
+ }finally{btn.disabled=false}
+});
 $("prodBn").addEventListener("input",()=>{clearTimeout(imageLookupTimer);imageLookupTimer=setTimeout(findProductImage,900)});
 $("prodEn").addEventListener("input",()=>{clearTimeout(imageLookupTimer);imageLookupTimer=setTimeout(findProductImage,900)});
 $("prodImage").addEventListener("input",()=>{const v=$("prodImage").value.trim();if(v){$("productImagePreview").src=v;$("productImagePreview").classList.remove("hidden")}else $("productImagePreview").classList.add("hidden")});
