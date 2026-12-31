@@ -35,6 +35,7 @@ h2{color:var(--dark);font-size:21px}
 .admin-order{border:1px solid #e1e9e3;border-radius:10px;padding:12px;margin:10px 0;background:white}
 .admin-order select{padding:9px;border:1px solid #ccd8cf;border-radius:8px}
 footer{text-align:center;padding:24px;color:#748078}
+.track-result{border:1px solid #dce9df;border-radius:10px;padding:12px;margin-top:12px;background:#f7fcf8}.track-status{font-weight:700;color:var(--dark);font-size:18px}
 @media(min-width:650px){.grid{grid-template-columns:repeat(4,minmax(0,1fr))}.form-grid.two{grid-template-columns:1fr 1fr}}
 </style>
 </head>
@@ -63,6 +64,13 @@ footer{text-align:center;padding:24px;color:#748078}
 <button class="checkout" id="placeOrder">অর্ডার নিশ্চিত করুন / Place Order</button>
 <div id="orderMessage" aria-live="polite"></div></div>
 </section>
+<section id="trackingSection">
+<h2 id="trackingTitle">অর্ডার ট্র্যাকিং / Track Order</h2>
+<div class="panel"><p class="small" id="trackingHelp">অর্ডার নম্বর ও অর্ডারের সময় দেওয়া মোবাইল নম্বর লিখুন।</p>
+<div class="form-grid"><input id="trackingId" placeholder="অর্ডার নম্বর / Order ID"><input id="trackingPhone" inputmode="tel" placeholder="মোবাইল নম্বর / Phone number"></div>
+<p><button class="primary" id="trackOrder">অর্ডারের অবস্থা দেখুন / Track Order</button></p>
+<div id="trackingMessage" aria-live="polite"></div></div>
+</section>
 <section id="adminSection" class="hidden">
 <h2>অ্যাডমিন ড্যাশবোর্ড</h2>
 <div class="panel" id="adminLogin">
@@ -83,7 +91,7 @@ footer{text-align:center;padding:24px;color:#748078}
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/13.5.0/firebase-app.js";
 import { getAuth, signInWithEmailAndPassword, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/13.5.0/firebase-auth.js";
-import { getFirestore, collection, addDoc, serverTimestamp, query, orderBy, onSnapshot, doc, updateDoc } from "https://www.gstatic.com/firebasejs/13.5.0/firebase-firestore.js";
+import { getFirestore, collection, addDoc, serverTimestamp, query, orderBy, onSnapshot, doc, updateDoc, getDoc } from "https://www.gstatic.com/firebasejs/13.5.0/firebase-firestore.js";
 
 const firebaseConfig = {
   apiKey: "AIzaSyAiEf4XY9X9xr-G9AsQ0nWa0FtV2LthHgI",
@@ -128,11 +136,28 @@ function renderCart(){
  document.querySelectorAll(".remove").forEach(b=>b.addEventListener("click",()=>{const id=b.dataset.id;cart[id]--;if(cart[id]<=0)delete cart[id];renderCart()}));
  $("total").textContent=money(entries.reduce((sum,p)=>sum+p.price*cart[p.id],0));
 }
-function setLanguage(l){lang=l;$("welcome").textContent=l==="bn"?"তাজা বাজার, সহজ ডেলিভারি!":"Fresh groceries, delivered simply!";$("welcomeSub").textContent=l==="bn"?"আপনার প্রয়োজনীয় বাজার ঘরে বসেই অর্ডার করুন।":"Order your daily essentials from home.";$("productsTitle").textContent=l==="bn"?"আমাদের পণ্য":"Our Products";$("cartTitle").textContent=l==="bn"?"আপনার কার্ট":"Your Cart";$("customerTitle").textContent=l==="bn"?"ডেলিভারির তথ্য":"Delivery details";$("totalLabel").textContent=l==="bn"?"মোট":"Total";$("placeOrder").textContent=l==="bn"?"অর্ডার নিশ্চিত করুন":"Place Order";renderProducts();renderCart()}
+function setLanguage(l){lang=l;$("welcome").textContent=l==="bn"?"তাজা বাজার, সহজ ডেলিভারি!":"Fresh groceries, delivered simply!";$("welcomeSub").textContent=l==="bn"?"আপনার প্রয়োজনীয় বাজার ঘরে বসেই অর্ডার করুন।":"Order your daily essentials from home.";$("productsTitle").textContent=l==="bn"?"আমাদের পণ্য":"Our Products";$("cartTitle").textContent=l==="bn"?"আপনার কার্ট":"Your Cart";$("customerTitle").textContent=l==="bn"?"ডেলিভারির তথ্য":"Delivery details";$("trackingTitle").textContent=l==="bn"?"অর্ডার ট্র্যাকিং":"Track Order";$("trackingHelp").textContent=l==="bn"?"অর্ডার নম্বর ও অর্ডারের সময় দেওয়া মোবাইল নম্বর লিখুন।":"Enter your order ID and the phone number used for the order.";$("trackOrder").textContent=l==="bn"?"অর্ডারের অবস্থা দেখুন":"Track Order";$("totalLabel").textContent=l==="bn"?"মোট":"Total";$("placeOrder").textContent=l==="bn"?"অর্ডার নিশ্চিত করুন":"Place Order";renderProducts();renderCart()}
 $("bnBtn").onclick=()=>setLanguage("bn");$("enBtn").onclick=()=>setLanguage("en");
 $("cartJump").onclick=()=>$("cartSection").scrollIntoView({behavior:"smooth"});
 $("adminJump").onclick=()=>{$("adminSection").classList.toggle("hidden");$("adminSection").scrollIntoView({behavior:"smooth"})};
 $("search").addEventListener("input",renderProducts);
+const statusLabels = {Pending:["অপেক্ষমাণ","Pending"],Confirmed:["নিশ্চিত","Confirmed"],Processing:["প্রস্তুত হচ্ছে","Processing"],Delivered:["ডেলিভারি সম্পন্ন","Delivered"],Cancelled:["বাতিল","Cancelled"]};
+function normalizePhone(v){return String(v||"").replace(/\\D/g,"")}
+async function showOrderStatus(){
+ const id=$("trackingId").value.trim(), phone=normalizePhone($("trackingPhone").value);
+ if(!id||!phone){$("trackingMessage").innerHTML='<p class="notice">অর্ডার নম্বর ও মোবাইল নম্বর দিন।</p>';return}
+ $("trackOrder").disabled=true;$("trackingMessage").textContent="খোঁজা হচ্ছে…";
+ try{
+  const snap=await getDoc(doc(db,"orders",id));
+  if(!snap.exists()){ $("trackingMessage").innerHTML='<p class="notice error">এই অর্ডার নম্বর পাওয়া যায়নি।</p>';return}
+  const o=snap.data();
+  if(normalizePhone(o.phone)!==phone){$("trackingMessage").innerHTML='<p class="notice error">মোবাইল নম্বর মেলেনি।</p>';return}
+  const st=o.status||"Pending", label=statusLabels[st]||[st,st];
+  $("trackingMessage").innerHTML='<div class="track-result"><strong>অর্ডার: </strong><code>'+id+'</code><p><strong>অবস্থা / Status:</strong></p><p class="track-status">'+(lang==="bn"?label[0]:label[1])+'</p><p>মোট / Total: ৳'+money(o.total||0)+'</p></div>';
+ }catch(e){console.error(e);$("trackingMessage").innerHTML='<p class="notice error">অর্ডার খুঁজে পাওয়া যায়নি। ('+e.code+')</p>'}
+ finally{$("trackOrder").disabled=false}
+}
+$("trackOrder").onclick=showOrderStatus;
 $("placeOrder").onclick=async()=>{
  const entries=products.filter(p=>cart[p.id]);
  if(!entries.length){$("orderMessage").innerHTML='<p class="notice">প্রথমে কার্টে পণ্য যোগ করুন।</p>';return}
@@ -143,7 +168,8 @@ $("placeOrder").onclick=async()=>{
  $("placeOrder").disabled=true;$("placeOrder").textContent="অর্ডার পাঠানো হচ্ছে…";
  try{
   const ref=await addDoc(collection(db,"orders"),{customerName,phone,address,items:orderItems,total,status:"Pending",createdAt:serverTimestamp()});
-  $("orderMessage").innerHTML='<p class="notice success">অর্ডার গ্রহণ করা হয়েছে! অর্ডার নম্বর: '+ref.id+'</p>';
+  $("orderMessage").innerHTML='<p class="notice success">অর্ডার গ্রহণ করা হয়েছে! অর্ডার নম্বর: <code>'+ref.id+'</code></p>';
+  $("trackingId").value=ref.id;$("trackingPhone").value=phone;await showOrderStatus();
   cart={};renderCart();$("customerName").value="";$("phone").value="";$("address").value="";
  }catch(e){console.error(e);$("orderMessage").innerHTML='<p class="notice error">অর্ডার পাঠানো যায়নি। Firebase Security Rules সেটআপ সম্পন্ন হয়েছে কি না যাচাই করুন। ('+e.code+')</p>'}
  finally{$("placeOrder").disabled=false;$("placeOrder").textContent=lang==="bn"?"অর্ডার নিশ্চিত করুন":"Place Order"}
