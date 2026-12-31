@@ -20,7 +20,7 @@ nav button,.secondary{border:1px solid #d8e6dc;background:white;color:var(--gree
 h2{color:var(--dark);font-size:21px}
 .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .product,.panel{background:white;padding:15px;border-radius:13px;box-shadow:0 2px 9px #0000000c}
-.product h3{font-size:16px;min-height:38px;margin:5px 0}
+.product h3{font-size:16px;min-height:38px;margin:8px 0 5px}.product-photo{display:block;width:100%;height:120px;object-fit:cover;border-radius:10px;background:var(--pale)}
 .product .emoji{font-size:34px;background:var(--pale);border-radius:10px;padding:12px}
 .price{color:var(--green);font-weight:bold}
 .primary,.checkout{background:var(--green);color:white;border:0;padding:12px 16px;border-radius:9px;font-weight:700}
@@ -102,14 +102,14 @@ const auth = getAuth(app);
 const db = getFirestore(app);
 
 const products = [
- {id:"rice",bn:"চাল",en:"Rice",price:70,emoji:"🍚"},
- {id:"lentils",bn:"ডাল",en:"Lentils",price:120,emoji:"🫘"},
- {id:"potato",bn:"আলু",en:"Potato",price:35,emoji:"🥔"},
- {id:"onion",bn:"পেঁয়াজ",en:"Onion",price:60,emoji:"🧅"},
- {id:"oil",bn:"রান্নার তেল",en:"Cooking Oil",price:170,emoji:"🫗"},
- {id:"sugar",bn:"চিনি",en:"Sugar",price:110,emoji:"🍚"},
- {id:"milk",bn:"দুধ",en:"Milk",price:90,emoji:"🥛"},
- {id:"eggs",bn:"ডিম",en:"Eggs",price:55,emoji:"🥚"}
+ {id:"rice",bn:"চাল",en:"Rice",price:70,emoji:"🍚",image:"https://images.unsplash.com/photo-1586201375761-83865001e31c?auto=format&fit=crop&w=600&q=80"},
+ {id:"lentils",bn:"ডাল",en:"Lentils",price:120,emoji:"🫘",image:"https://images.unsplash.com/photo-1515543904379-3d757afe72e4?auto=format&fit=crop&w=600&q=80"},
+ {id:"potato",bn:"আলু",en:"Potato",price:35,emoji:"🥔",image:"https://images.unsplash.com/photo-1518977676601-b53f82aba655?auto=format&fit=crop&w=600&q=80"},
+ {id:"onion",bn:"পেঁয়াজ",en:"Onion",price:60,emoji:"🧅",image:"https://images.unsplash.com/photo-1508747703725-719777637510?auto=format&fit=crop&w=600&q=80"},
+ {id:"oil",bn:"রান্নার তেল",en:"Cooking Oil",price:170,emoji:"🫗",image:"https://images.unsplash.com/photo-1474979266404-7eaacbcd87c5?auto=format&fit=crop&w=600&q=80"},
+ {id:"sugar",bn:"চিনি",en:"Sugar",price:110,emoji:"🍚",image:"https://images.unsplash.com/photo-1581441363689-1f3c3c414635?auto=format&fit=crop&w=600&q=80"},
+ {id:"milk",bn:"দুধ",en:"Milk",price:90,emoji:"🥛",image:"https://images.unsplash.com/photo-1550583724-b2692b85b150?auto=format&fit=crop&w=600&q=80"},
+ {id:"eggs",bn:"ডিম",en:"Eggs",price:55,emoji:"🥚",image:"https://images.unsplash.com/photo-1506976785307-8732e854ad03?auto=format&fit=crop&w=600&q=80"}
 ];
 let cart = {};
 let lang = "bn";
@@ -120,7 +120,7 @@ function productName(p){return lang==="bn"?p.bn:p.en}
 function renderProducts(){
  const q=$("search").value.trim().toLowerCase();
  $("products").innerHTML=products.filter(p=>(p.bn+" "+p.en).toLowerCase().includes(q)).map(p=>`
- <article class="product"><div class="emoji">${p.emoji}</div><h3>${productName(p)}</h3><p class="price">৳${money(p.price)}</p>
+ <article class="product"><img class="product-photo" src="${p.image}" alt="${productName(p)}" loading="lazy"><h3>${productName(p)}</h3><p class="price">৳${money(p.price)}</p>
  <button class="primary add" data-id="${p.id}">${lang==="bn"?"কার্টে যোগ করুন":"Add to cart"}</button></article>`).join("");
  document.querySelectorAll(".add").forEach(b=>b.addEventListener("click",()=>{const id=b.dataset.id;cart[id]=(cart[id]||0)+1;renderCart()}));
 }
