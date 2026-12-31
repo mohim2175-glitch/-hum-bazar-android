@@ -90,6 +90,7 @@ footer{text-align:center;padding:24px;color:#748078}
 <input id="prodUnit" placeholder="একক: কেজি / পিস / বোতল">
 </div>
 <div id="imageSearchStatus" class="small">পণ্যের নাম লিখলে উপযুক্ত ছবি খুঁজে দেখাবে।</div>
+<button class="secondary" id="bulkFindImages" type="button">সব চালু পণ্যের ছবি খুঁজুন / Find missing photos</button>
 <img id="productImagePreview" class="product-photo hidden" alt="পণ্যের ছবির প্রিভিউ">
 <input id="prodImage" placeholder="ছবির লিংক / Image URL (ঐচ্ছিক)">
 <p><label><input id="prodActive" type="checkbox" checked style="width:auto"> পণ্য চালু রাখুন / Available for sale</label></p>
@@ -226,6 +227,31 @@ async function findProductImage(){
   $("imageSearchStatus").textContent="ছবি পাওয়া গেছে: "+pages[0].title+" — ছবিটি দেখে নিন, ঠিক না হলে নাম বদলে আবার খুঁজুন।";
  }catch(e){$("imageSearchStatus").textContent="ছবি খোঁজা যায়নি। ইন্টারনেট সংযোগ বা ইংরেজি নাম দিয়ে আবার চেষ্টা করুন।"}
 }
+async function findCommonsImage(term){
+ const url="https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrsearch="+encodeURIComponent(term+" filetype:bitmap")+"&gsrnamespace=6&gsrlimit=6&prop=imageinfo&iiprop=url&iiurlwidth=640&format=json&origin=*";
+ const res=await fetch(url);if(!res.ok)throw new Error("image search failed");
+ const data=await res.json();
+ const pages=Object.values(data.query?.pages||{}).filter(x=>x.imageinfo?.[0]?.thumburl||x.imageinfo?.[0]?.url);
+ if(!pages.length)return "";
+ return pages[0].imageinfo[0].thumburl||pages[0].imageinfo[0].url;
+}
+async function findMissingProductImages(){
+ const btn=$("bulkFindImages"),missing=products.filter(p=>p.active===true&&!p.image&&p.en);
+ if(!missing.length){$("imageSearchStatus").textContent="সব চালু পণ্যের ছবি আগে থেকেই আছে।";return}
+ btn.disabled=true;let found=0,failed=0;
+ try{
+  for(let i=0;i<missing.length;i++){
+   const p=missing[i];$("imageSearchStatus").textContent="ছবি খোঁজা হচ্ছে "+(i+1)+"/"+missing.length+" — "+p.bn;
+   try{
+    const src=await findCommonsImage(p.en);
+    if(src){await setDoc(doc(db,"products",p.id),{...p,image:src,updatedAt:serverTimestamp()},{merge:true});p.image=src;found++}else failed++;
+   }catch(e){failed++}
+   renderProducts();renderAdminProducts();
+   await new Promise(resolve=>setTimeout(resolve,850));
+  }
+  $("imageSearchStatus").textContent="কাজ শেষ। "+found+"টি ছবি পাওয়া ও সংরক্ষণ হয়েছে; "+failed+"টি ছবির জন্য ফল পাওয়া যায়নি। ভুল ছবি থাকলে এডিট করে বদলাবেন।";
+ }finally{btn.disabled=false}
+}
 function renderAdminProducts(){
  $("adminProductsList").innerHTML=products.map(p=>'<article class="admin-order"><strong>'+escapeHtml(p.bn)+' / '+escapeHtml(p.en)+'</strong><p>'+(p.price===null||p.price===undefined?"দাম নির্ধারণ হয়নি":"৳"+money(p.price))+' · স্টক: '+(p.stock===undefined?"নির্ধারিত নয়":money(p.stock))+' '+escapeHtml(p.unit||'')+' · '+escapeHtml(p.category||'')+'</p><button class="secondary product-edit" data-id="'+escapeHtml(p.id)+'">এডিট / Edit</button> <button class="secondary product-delete" data-id="'+escapeHtml(p.id)+'">মুছুন / Delete</button></article>').join("");
  document.querySelectorAll(".product-edit").forEach(b=>b.onclick=()=>{const p=products.find(x=>x.id===b.dataset.id);if(!p)return;$("editProductId").value=p.id;$("prodBn").value=p.bn||"";$("prodEn").value=p.en||"";$("prodCategory").value=p.category||"";$("prodPrice").value=p.price??"";$("prodStock").value=p.stock??0;$("prodUnit").value=p.unit||"";$("prodImage").value=p.image||"";$("prodActive").checked=p.active!==false;if(p.image){$("productImagePreview").src=p.image;$("productImagePreview").classList.remove("hidden")}else $("productImagePreview").classList.add("hidden");$("imageSearchStatus").textContent="নাম বদলালে নতুন ছবি খুঁজবে।"});
@@ -238,6 +264,7 @@ function watchProducts(){
   renderProducts();renderCart();renderAdminProducts();
  },e=>{$("productAdminMessage").textContent="পণ্য লোড হয়নি: "+e.code+" — Firestore Rules আপডেট প্রয়োজন।"});
 }
+$("bulkFindImages").addEventListener("click",findMissingProductImages);
 $("prodBn").addEventListener("input",()=>{clearTimeout(imageLookupTimer);imageLookupTimer=setTimeout(findProductImage,900)});
 $("prodEn").addEventListener("input",()=>{clearTimeout(imageLookupTimer);imageLookupTimer=setTimeout(findProductImage,900)});
 $("prodImage").addEventListener("input",()=>{const v=$("prodImage").value.trim();if(v){$("productImagePreview").src=v;$("productImagePreview").classList.remove("hidden")}else $("productImagePreview").classList.add("hidden")});
