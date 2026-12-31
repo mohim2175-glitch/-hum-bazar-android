@@ -245,12 +245,23 @@ async function findProductImage(){
  }catch(e){$("imageSearchStatus").textContent="ছবি খোঁজা যায়নি। ইন্টারনেট সংযোগ বা ইংরেজি নাম দিয়ে আবার চেষ্টা করুন।"}
 }
 async function findCommonsImage(term){
- const url="https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrsearch="+encodeURIComponent(term+" filetype:bitmap")+"&gsrnamespace=6&gsrlimit=6&prop=imageinfo&iiprop=url&iiurlwidth=640&format=json&origin=*";
- const res=await fetch(url);if(!res.ok)throw new Error("image search failed");
- const data=await res.json();
- const pages=Object.values(data.query?.pages||{}).filter(x=>x.imageinfo?.[0]?.thumburl||x.imageinfo?.[0]?.url);
- if(!pages.length)return "";
- return pages[0].imageinfo[0].thumburl||pages[0].imageinfo[0].url;
+ const words=String(term||"").toLowerCase().replace(/[^a-z0-9\\s]/g," ").split(/\\s+/).filter(w=>w.length>2);
+ const searches=[term+" food product",term];
+ for(const queryText of searches){
+  const url="https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrsearch="+encodeURIComponent(queryText+" filetype:bitmap")+"&gsrnamespace=6&gsrlimit=20&prop=imageinfo&iiprop=url&iiurlwidth=800&format=json&origin=*";
+  const res=await fetch(url);if(!res.ok)continue;
+  const data=await res.json();
+  const pages=Object.values(data.query?.pages||{}).filter(x=>x.imageinfo?.[0]?.thumburl||x.imageinfo?.[0]?.url);
+  if(!pages.length)continue;
+  const ranked=pages.map(page=>{
+   const title=String(page.title||"").toLowerCase().replace(/[^a-z0-9]+/g," ");
+   const score=words.reduce((n,w)=>n+(title.includes(w)?1:0),0);
+   return {page,score};
+  }).sort((a,b)=>b.score-a.score);
+  const best=ranked.find(x=>x.score>=Math.min(1,words.length));
+  if(best)return best.page.imageinfo[0].thumburl||best.page.imageinfo[0].url;
+ }
+ return "";
 }
 async function findMissingProductImages(){
  const btn=$("bulkFindImages"),missing=products.filter(p=>!p.image&&p.en);
@@ -261,12 +272,15 @@ async function findMissingProductImages(){
    const p=missing[i];$("imageSearchStatus").textContent="ছবি খোঁজা হচ্ছে "+(i+1)+"/"+missing.length+" — "+p.bn;
    try{
     const src=await findCommonsImage(p.en);
-    if(src){await setDoc(doc(db,"products",p.id),{...p,image:src,updatedAt:serverTimestamp()},{merge:true});p.image=src;found++}else failed++;
+    const updated={...p,active:true,updatedAt:serverTimestamp()};
+    if(src){updated.image=src;await setDoc(doc(db,"products",p.id),updated,{merge:true});p.image=src;found++}
+    else{await setDoc(doc(db,"products",p.id),updated,{merge:true});failed++}
+    p.active=true;
    }catch(e){failed++}
-   renderProducts();renderAdminProducts();
-   await new Promise(resolve=>setTimeout(resolve,850));
+   renderCategories();renderProducts();renderAdminProducts();
+   await new Promise(resolve=>setTimeout(resolve,500));
   }
-  $("imageSearchStatus").textContent="কাজ শেষ। "+found+"টি ছবির লিংক সংরক্ষণ হয়েছে; "+failed+"টি ছবির ফল পাওয়া যায়নি। প্রতিটি ছবি যাচাই করে নেবেন—ভুল ছবি হলে এডিট করুন।";
+  $("imageSearchStatus").textContent="কাজ শেষ। "+found+"টি ছবির লিংক সংরক্ষণ হয়েছে; "+failed+"টি ছবির ছবি এখনো পাওয়া যায়নি। পণ্যগুলো Active রাখা হয়েছে। দাম ও স্টক পরে যোগ করুন।";
  }finally{btn.disabled=false}
 }
 function renderAdminProducts(){
