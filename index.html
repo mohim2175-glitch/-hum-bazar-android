@@ -245,7 +245,7 @@ async function findProductImage(){
  }catch(e){$("imageSearchStatus").textContent="ছবি খোঁজা যায়নি। ইন্টারনেট সংযোগ বা ইংরেজি নাম দিয়ে আবার চেষ্টা করুন।"}
 }
 async function findCommonsImage(term){
- const words=String(term||"").toLowerCase().replace(/[^a-z0-9\\s]/g," ").split(/\\s+/).filter(w=>w.length>2);
+ const words=String(term||"").toLowerCase().replace(/[^a-z0-9\s]/g," ").split(/\s+/).filter(w=>w.length>2);
  const searches=[term+" food product",term];
  for(const queryText of searches){
   const url="https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrsearch="+encodeURIComponent(queryText+" filetype:bitmap")+"&gsrnamespace=6&gsrlimit=20&prop=imageinfo&iiprop=url&iiurlwidth=800&format=json&origin=*";
