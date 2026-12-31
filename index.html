@@ -35,7 +35,7 @@ h2{color:var(--dark);font-size:21px}
 .admin-order{border:1px solid #e1e9e3;border-radius:10px;padding:12px;margin:10px 0;background:white}
 .admin-order select{padding:9px;border:1px solid #ccd8cf;border-radius:8px}
 footer{text-align:center;padding:24px;color:#748078}
-.track-result{border:1px solid #dce9df;border-radius:10px;padding:12px;margin-top:12px;background:#f7fcf8}.track-status{font-weight:700;color:var(--dark);font-size:18px}
+.admin-products{margin-top:14px}.product-photo{display:block;width:100%;height:120px;object-fit:cover;border-radius:10px;background:var(--pale)}.product-meta{font-size:12px;color:#66736a}.track-result{border:1px solid #dce9df;border-radius:10px;padding:12px;margin-top:12px;background:#f7fcf8}.track-status{font-weight:700;color:var(--dark);font-size:18px}
 @media(min-width:650px){.grid{grid-template-columns:repeat(4,minmax(0,1fr))}.form-grid.two{grid-template-columns:1fr 1fr}}
 </style>
 </head>
@@ -78,6 +78,26 @@ footer{text-align:center;padding:24px;color:#748078}
 <p class="small">এই UID Firebase Security Rules-এ অ্যাডমিন হিসেবে যোগ করতে হবে। UID কপি করে সংরক্ষণ করুন।</p>
 <button class="secondary" id="copyUid">UID কপি</button>
 <button class="secondary" id="adminSignOut">লগআউট</button>
+<h3>পণ্য ও দাম পরিচালনা / Product & Price Management</h3>
+<div class="admin-products">
+<input id="editProductId" type="hidden">
+<div class="form-grid two">
+<input id="prodBn" placeholder="পণ্যের বাংলা নাম লিখুন">
+<input id="prodEn" placeholder="Product name (English)">
+<input id="prodCategory" placeholder="ক্যাটাগরি / Category">
+<input id="prodPrice" type="number" min="0" placeholder="বাজার অনুযায়ী দাম (৳)">
+<input id="prodStock" type="number" min="0" placeholder="স্টক পরিমাণ">
+<input id="prodUnit" placeholder="একক: কেজি / পিস / বোতল">
+</div>
+<div id="imageSearchStatus" class="small">পণ্যের নাম লিখলে উপযুক্ত ছবি খুঁজে দেখাবে।</div>
+<img id="productImagePreview" class="product-photo hidden" alt="পণ্যের ছবির প্রিভিউ">
+<input id="prodImage" placeholder="ছবির লিংক / Image URL (ঐচ্ছিক)">
+<p><label><input id="prodActive" type="checkbox" checked style="width:auto"> পণ্য চালু রাখুন / Available for sale</label></p>
+<button class="primary" id="saveProduct">পণ্য সংরক্ষণ করুন / Save Product</button>
+<button class="secondary" id="cancelProductEdit">নতুন পণ্য / Clear</button>
+<div id="productAdminMessage" aria-live="polite"></div>
+<div id="adminProductsList"></div>
+</div>
 <h3>নতুন অর্ডার</h3><div id="orders"><p class="small">অর্ডার লোড হচ্ছে…</p></div>
 </div>
 </section>
@@ -86,7 +106,7 @@ footer{text-align:center;padding:24px;color:#748078}
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/13.5.0/firebase-app.js";
 import { getAuth, signInWithEmailAndPassword, onAuthStateChanged, signOut, RecaptchaVerifier, signInWithPhoneNumber } from "https://www.gstatic.com/firebasejs/13.5.0/firebase-auth.js";
-import { getFirestore, collection, addDoc, serverTimestamp, query, orderBy, onSnapshot, doc, updateDoc, where } from "https://www.gstatic.com/firebasejs/13.5.0/firebase-firestore.js";
+import { getFirestore, collection, addDoc, serverTimestamp, query, orderBy, onSnapshot, doc, updateDoc, where, setDoc, deleteDoc } from "https://www.gstatic.com/firebasejs/13.5.0/firebase-firestore.js";
 
 const firebaseConfig = {
   apiKey: "AIzaSyAiEf4XY9X9xr-G9AsQ0nWa0FtV2LthHgI",
@@ -101,7 +121,7 @@ const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
 const db = getFirestore(app);
 
-const products = [
+let products = [
  {id:"rice",bn:"চাল",en:"Rice",price:70,emoji:"🍚",image:"https://images.unsplash.com/photo-1586201375761-83865001e31c?auto=format&fit=crop&w=600&q=80"},
  {id:"lentils",bn:"ডাল",en:"Lentils",price:120,emoji:"🫘",image:"https://images.unsplash.com/photo-1515543904379-3d757afe72e4?auto=format&fit=crop&w=600&q=80"},
  {id:"potato",bn:"আলু",en:"Potato",price:35,emoji:"🥔",image:"https://images.unsplash.com/photo-1518977676601-b53f82aba655?auto=format&fit=crop&w=600&q=80"},
@@ -119,10 +139,10 @@ const money = n => Number(n).toLocaleString("en-US");
 function productName(p){return lang==="bn"?p.bn:p.en}
 function renderProducts(){
  const q=$("search").value.trim().toLowerCase();
- $("products").innerHTML=products.filter(p=>(p.bn+" "+p.en).toLowerCase().includes(q)).map(p=>`
- <article class="product"><img class="product-photo" src="${p.image}" alt="${productName(p)}" loading="lazy"><h3>${productName(p)}</h3><p class="price">৳${money(p.price)}</p>
- <button class="primary add" data-id="${p.id}">${lang==="bn"?"কার্টে যোগ করুন":"Add to cart"}</button></article>`).join("");
- document.querySelectorAll(".add").forEach(b=>b.addEventListener("click",()=>{const id=b.dataset.id;cart[id]=(cart[id]||0)+1;renderCart()}));
+ $("products").innerHTML=products.filter(p=>p.active!==false&&(p.bn+" "+p.en+" "+(p.category||"")).toLowerCase().includes(q)).map(p=>{
+ const available=p.stock===undefined||Number(p.stock)>0;
+ return `<article class="product">${p.image?'<img class="product-photo" src="'+escapeHtml(p.image)+'" alt="'+escapeHtml(productName(p))+'" loading="lazy">':'<div class="emoji">🛒</div>'}<h3>${escapeHtml(productName(p))}</h3><p class="price">৳${money(p.price)} ${escapeHtml(p.unit||"")}</p><p class="product-meta">${escapeHtml(p.category||"")}</p>${p.stock===undefined?"":'<p class="product-meta">স্টক: '+money(p.stock)+'</p>'}<button class="primary add" data-id="${escapeHtml(p.id)}" ${available?"":"disabled"}>${lang==="bn"?"কার্টে যোগ করুন":"Add to cart"}</button></article>`}).join("");
+ document.querySelectorAll(".add").forEach(b=>b.addEventListener("click",()=>{const id=b.dataset.id,p=products.find(x=>x.id===id);if(p&&p.stock!==undefined&&Number(cart[id]||0)>=Number(p.stock)){alert("পর্যাপ্ত স্টক নেই");return}cart[id]=(cart[id]||0)+1;renderCart()}));
 }
 function renderCart(){
  const entries=products.filter(p=>cart[p.id]);
@@ -183,11 +203,55 @@ function watchOrders(){
  },e=>{$("orders").innerHTML='<p class="notice error">অর্ডার দেখা যাচ্ছে না। Security Rules-এ এই অ্যাডমিন UID যুক্ত করতে হবে। ('+e.code+')</p>'});
 }
 const ADMIN_UID = "e8hi9RYZnlO4eecRaSqgogITZaZ2";
+
+let stopProducts=null, imageLookupTimer=null;
+function resetProductForm(){["editProductId","prodBn","prodEn","prodCategory","prodPrice","prodStock","prodUnit","prodImage"].forEach(id=>$(id).value="");$("prodActive").checked=true;$("productImagePreview").classList.add("hidden");$("imageSearchStatus").textContent="পণ্যের নাম লিখলে উপযুক্ত ছবি খুঁজে দেখাবে।"}
+async function findProductImage(){
+ const bn=$("prodBn").value.trim(),en=$("prodEn").value.trim(),term=en||bn;
+ if(term.length<2)return;
+ $("imageSearchStatus").textContent="ছবি খোঁজা হচ্ছে…";
+ try{
+  const url="https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrsearch="+encodeURIComponent(term+" filetype:bitmap")+"&gsrnamespace=6&gsrlimit=8&prop=imageinfo&iiprop=url&iiurlwidth=640&format=json&origin=*";
+  const res=await fetch(url);if(!res.ok)throw new Error("image search failed");
+  const data=await res.json();const pages=Object.values(data.query?.pages||{}).filter(x=>x.imageinfo?.[0]?.thumburl||x.imageinfo?.[0]?.url);
+  if(!pages.length){$("imageSearchStatus").textContent="এই নামে ছবি পাওয়া যায়নি। ইংরেজি নাম লিখে চেষ্টা করুন বা ছবির লিংক দিন।";return}
+  const info=pages[0].imageinfo[0],src=info.thumburl||info.url;
+  $("prodImage").value=src;$("productImagePreview").src=src;$("productImagePreview").classList.remove("hidden");
+  $("imageSearchStatus").textContent="ছবি পাওয়া গেছে: "+pages[0].title+" — ছবিটি দেখে নিন, ঠিক না হলে নাম বদলে আবার খুঁজুন।";
+ }catch(e){$("imageSearchStatus").textContent="ছবি খোঁজা যায়নি। ইন্টারনেট সংযোগ বা ইংরেজি নাম দিয়ে আবার চেষ্টা করুন।"}
+}
+function renderAdminProducts(){
+ $("adminProductsList").innerHTML=products.map(p=>'<article class="admin-order"><strong>'+escapeHtml(p.bn)+' / '+escapeHtml(p.en)+'</strong><p>৳'+money(p.price)+' · স্টক: '+(p.stock===undefined?"নির্ধারিত নয়":money(p.stock))+' '+escapeHtml(p.unit||'')+' · '+escapeHtml(p.category||'')+'</p><button class="secondary product-edit" data-id="'+escapeHtml(p.id)+'">এডিট / Edit</button> <button class="secondary product-delete" data-id="'+escapeHtml(p.id)+'">মুছুন / Delete</button></article>').join("");
+ document.querySelectorAll(".product-edit").forEach(b=>b.onclick=()=>{const p=products.find(x=>x.id===b.dataset.id);if(!p)return;$("editProductId").value=p.id;$("prodBn").value=p.bn||"";$("prodEn").value=p.en||"";$("prodCategory").value=p.category||"";$("prodPrice").value=p.price??0;$("prodStock").value=p.stock??0;$("prodUnit").value=p.unit||"";$("prodImage").value=p.image||"";$("prodActive").checked=p.active!==false;if(p.image){$("productImagePreview").src=p.image;$("productImagePreview").classList.remove("hidden")}else $("productImagePreview").classList.add("hidden");$("imageSearchStatus").textContent="নাম বদলালে নতুন ছবি খুঁজবে।"});
+ document.querySelectorAll(".product-delete").forEach(b=>b.onclick=async()=>{if(!confirm("এই পণ্যটি মুছে ফেলবেন?"))return;try{await deleteDoc(doc(db,"products",b.dataset.id));$("productAdminMessage").textContent="পণ্য মুছে ফেলা হয়েছে।"}catch(e){$("productAdminMessage").textContent="মুছতে পারেনি: "+e.code+" — Firestore Rules দেখুন।"}});
+}
+function watchProducts(){
+ if(stopProducts)stopProducts();
+ stopProducts=onSnapshot(collection(db,"products"),snap=>{
+  if(!snap.empty){products=snap.docs.map(d=>({id:d.id,...d.data()}));}
+  renderProducts();renderCart();renderAdminProducts();
+ },e=>{$("productAdminMessage").textContent="পণ্য লোড হয়নি: "+e.code+" — Firestore Rules আপডেট প্রয়োজন।"});
+}
+$("prodBn").addEventListener("input",()=>{clearTimeout(imageLookupTimer);imageLookupTimer=setTimeout(findProductImage,900)});
+$("prodEn").addEventListener("input",()=>{clearTimeout(imageLookupTimer);imageLookupTimer=setTimeout(findProductImage,900)});
+$("prodImage").addEventListener("input",()=>{const v=$("prodImage").value.trim();if(v){$("productImagePreview").src=v;$("productImagePreview").classList.remove("hidden")}else $("productImagePreview").classList.add("hidden")});
+$("saveProduct").onclick=async()=>{
+ const bn=$("prodBn").value.trim(),en=$("prodEn").value.trim(),price=Number($("prodPrice").value),stock=Number($("prodStock").value);
+ if(!bn||!en||$("prodPrice").value===""||$("prodStock").value===""||price<0||stock<0){$("productAdminMessage").textContent="বাংলা ও ইংরেজি নাম, দাম এবং স্টক পূরণ করুন।";return}
+ const id=$("editProductId").value||("p"+Date.now());
+ const item={bn,en,category:$("prodCategory").value.trim(),price,stock,unit:$("prodUnit").value.trim(),image:$("prodImage").value.trim(),active:$("prodActive").checked,updatedAt:serverTimestamp()};
+ $("saveProduct").disabled=true;
+ try{await setDoc(doc(db,"products",id),item,{merge:true});$("productAdminMessage").textContent="পণ্য সংরক্ষণ হয়েছে।";resetProductForm()}
+ catch(e){$("productAdminMessage").textContent="সংরক্ষণ হয়নি: "+e.code+" — Firestore Rules আপডেট করতে হবে।"}
+ finally{$("saveProduct").disabled=false}
+};
+$("cancelProductEdit").onclick=()=>{resetProductForm();$("productAdminMessage").textContent=""};
+
 onAuthStateChanged(auth,user=>{
  const isAdmin=!!user && user.uid===ADMIN_UID;
  $("adminLogin").classList.toggle("hidden",isAdmin);
  $("adminPanel").classList.toggle("hidden",!isAdmin);
- if(isAdmin){$("adminUid").textContent=user.uid;watchOrders();if(stopCustomerOrders){stopCustomerOrders();stopCustomerOrders=null}$("customerLogin").classList.remove("hidden");$("customerAccount").classList.add("hidden")}
+ if(isAdmin){$("adminUid").textContent=user.uid;watchOrders();watchProducts();if(stopCustomerOrders){stopCustomerOrders();stopCustomerOrders=null}$("customerLogin").classList.remove("hidden");$("customerAccount").classList.add("hidden")}
  else if(stopOrders){stopOrders();stopOrders=null}
  if(user && user.phoneNumber && !isAdmin){watchCustomerOrders(user)}
  else if(!user){if(stopCustomerOrders){stopCustomerOrders();stopCustomerOrders=null}$("customerLogin").classList.remove("hidden");$("customerAccount").classList.add("hidden")}
